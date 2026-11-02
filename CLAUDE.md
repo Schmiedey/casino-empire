@@ -66,7 +66,7 @@ Deviations from the spec above, made for balance:
 - Cashier Cage: capacity 4. Guests up $40+ stop there on the way out (+12 happiness, 3% tip); guests up $500+ who can't reach one lose 12 happiness.
 - Guest cap and arrivals follow the hour of day (x0.35 dead hours to x1.75 evening rush). About one random event a day.
 - Reputation: each departing guest moves it 2.5% toward (happiness + 15) / 20. Stars also set guest wealth (cash x (0.6 + 0.2 x stars)) and whale odds (4% per star, from 3 stars).
-- Bankruptcy at -($5,000 + 25% of asset resale value), with a warning each hour while overdrawn.
+- Bankruptcy at -($5,000 + 40% of asset resale value), with a warning each hour while overdrawn.
 - Goals complete at most once per in-game hour, so each gets its moment.
 - Win: $1M net worth and 3.5 stars at the same time, after the earlier goals. The game continues after winning.
 - Controls: WASD/drag pan, wheel zoom, R rotate, Esc cancel, Space pause, 1/2/3 speed, M mute, click a placed object to inspect (bet + house edge sliders).

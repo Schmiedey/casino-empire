@@ -68,7 +68,7 @@ export function hourly() {
 }
 
 // The bank extends more credit as the casino's assets grow.
-export const creditLimit = () => 5000 + assetValue() * 0.25;
+export const creditLimit = () => 5000 + assetValue() * 0.4;
 
 export function startResearch(id) {
   const r = GameState.research, p = RESEARCH[id];
