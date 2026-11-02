@@ -1,6 +1,6 @@
 // All audio is synthesized with Web Audio: effects, floor ambience and a small lounge combo.
 let ac = null, master, sfxBus, musicBus, ambBus, verb, ambGain;
-let soundOn = true, musicOn = true;
+let soundOn = true, musicOn = true, sfxVol = 1, musicVol = 1; // the switches mute; the volumes are 0 to 1
 const last = {};
 const GAP = { chip: 90, slot: 140, win: 160, click: 40, glass: 200, cash: 200, jackpot: 600, vip: 600 };
 
@@ -8,17 +8,24 @@ try {
   const saved = JSON.parse(localStorage.getItem('casino-empire-audio') || '{}');
   if (saved.sound === false) soundOn = false;
   if (saved.music === false) musicOn = false;
+  if (Number.isFinite(saved.sfxVol)) sfxVol = Math.max(0, Math.min(1, saved.sfxVol));
+  if (Number.isFinite(saved.musicVol)) musicVol = Math.max(0, Math.min(1, saved.musicVol));
 } catch { /* storage unavailable */ }
 
-export const audioState = () => ({ sound: soundOn, music: musicOn });
+export const audioState = () => ({ sound: soundOn, music: musicOn, sfxVol, musicVol });
 function persist() {
-  try { localStorage.setItem('casino-empire-audio', JSON.stringify({ sound: soundOn, music: musicOn })); } catch { /* ignore */ }
+  try { localStorage.setItem('casino-empire-audio', JSON.stringify({ sound: soundOn, music: musicOn, sfxVol, musicVol })); } catch { /* ignore */ }
 }
 function applyLevels() {
   if (!ac) return;
-  sfxBus.gain.value = soundOn ? 0.8 : 0;
-  ambBus.gain.value = soundOn ? 1 : 0;
-  musicBus.gain.value = musicOn ? 0.34 : 0;
+  sfxBus.gain.value = soundOn ? 0.8 * sfxVol : 0;
+  ambBus.gain.value = soundOn ? sfxVol : 0;
+  musicBus.gain.value = musicOn ? 0.34 * musicVol : 0;
+}
+export function setVolume(kind, v) {
+  const x = Math.max(0, Math.min(1, v));
+  if (kind === 'music') musicVol = x; else sfxVol = x;
+  persist(); applyLevels();
 }
 export function toggleSound() { soundOn = !soundOn; persist(); applyLevels(); return soundOn; }
 export function toggleMusic() { musicOn = !musicOn; persist(); applyLevels(); return musicOn; }

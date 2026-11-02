@@ -22,12 +22,27 @@ export function hasSave() {
   try { return !!localStorage.getItem(KEY); } catch { return false; }
 }
 
+// A corrupt or hand-edited save would poison the whole simulation with NaN, so refuse it instead.
+const isValid = d => !!d && Array.isArray(d.objects) && [d.cash, d.reputation, d.day, d.timeOfDay].every(Number.isFinite);
+
+// Backup and transfer: the autosave as text, and a way to put one back.
+export function exportSave() {
+  saveGame();
+  try { return localStorage.getItem(KEY) || ''; } catch { return ''; }
+}
+
+export function importSave(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { return { ok: false, reason: 'That is not a saved casino.' }; }
+  if (!isValid(data)) return { ok: false, reason: 'That save is damaged or from something else.' };
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { return { ok: false, reason: 'This browser would not store it.' }; }
+  return { ok: true };
+}
+
 export function loadGame() {
   let data;
   try { data = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { data = null; }
-  if (!data || !Array.isArray(data.objects)) return false;
-  // A corrupt or hand-edited save would poison the whole simulation with NaN, so refuse it instead.
-  if (![data.cash, data.reputation, data.day, data.timeOfDay].every(Number.isFinite)) return false;
+  if (!isValid(data)) return false;
   const s = GameState;
   Object.assign(s, { cash: data.cash, reputation: data.reputation, day: data.day, timeOfDay: data.timeOfDay, jackpotPool: data.jackpotPool || 0 });
   if (data.research) s.research = data.research;

@@ -2,10 +2,10 @@
 import { GameState, CATALOG, RESEARCH, TICKS_PER_HOUR, fmtMoney, isGame, betOf, edgeOf, removeObject, addPopup } from './state.js';
 import { appealOf } from './entities.js';
 import { dealerStatus, projectedHourly, startResearch } from './economy.js';
-import { resetGame } from './save.js';
+import { resetGame, exportSave, importSave } from './save.js';
 import { GOALS, netWorth, currentLicense } from './goals.js';
 import { thumb, blit } from './assets.js';
-import { sfx } from './sound.js';
+import { sfx, audioState, setVolume } from './sound.js';
 import { BOSS_ARCHETYPES } from './boss.js';
 
 const $ = id => document.getElementById(id);
@@ -74,7 +74,7 @@ function updateInspector(o) {
 
 // ---- the office --------------------------------------------------------------
 let tab = null;
-const TABS = [['finance', 'Finance'], ['research', 'Research'], ['goals', 'Goals'], ['wardrobe', 'Wardrobe'], ['help', 'How to play']];
+const TABS = [['finance', 'Finance'], ['research', 'Research'], ['goals', 'Goals'], ['wardrobe', 'Wardrobe'], ['settings', 'Settings'], ['help', 'How to play']];
 
 export function openModal(which) { tab = which; $('modal').classList.remove('hidden'); buildModal(); }
 export function closeModal() { tab = null; $('modal').classList.add('hidden'); }
@@ -87,10 +87,40 @@ export function refreshModal() {
 }
 
 function buildModal() {
-  const body = { finance: financeHTML, research: researchHTML, goals: goalsHTML, wardrobe: wardrobeHTML, help: helpHTML }[tab]();
+  const body = { finance: financeHTML, research: researchHTML, goals: goalsHTML, wardrobe: wardrobeHTML, settings: settingsHTML, help: helpHTML }[tab]();
   $('modal-box').innerHTML = `<div class="tabs">${TABS.map(([id, label]) => `<button class="tab ${tab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`).join('')}
     <button id="modal-close" class="close" aria-label="Close">${CLOSE}</button></div><div class="paper">${body}</div>`;
   refreshModal();
+}
+
+function settingsHTML() {
+  const a = audioState(), slider = (kind, label, v) => `<label class="setting"><span>${label}</span>
+    <input type="range" min="0" max="100" value="${Math.round(v * 100)}" data-vol="${kind}" aria-label="${label} volume"></label>`;
+  return `<h2>Settings</h2>${slider('sfx', 'Sound effects', a.sfxVol)}${slider('music', 'Music', a.musicVol)}
+    <p class="chart-cap" style="margin-top:18px">Your save</p>
+    <p class="lede">Copy your casino to keep a backup or to move it to another browser, then paste it back here to import.</p>
+    <textarea id="save-text" rows="5" spellcheck="false" placeholder="Paste a saved casino here to import it"></textarea>
+    <div class="foot"><span id="save-msg"></span><button id="save-export" class="ghost-btn">Copy save</button><button id="save-import" class="ghost-btn">Import</button></div>`;
+}
+
+let importArmed = false; // importing replaces the current casino, so it takes two clicks
+async function saveAction(which) {
+  const box = $('save-text'), msg = $('save-msg');
+  if (which === 'export') {
+    importArmed = false;
+    box.value = exportSave();
+    box.select();
+    try { await navigator.clipboard.writeText(box.value); msg.textContent = 'Copied to the clipboard.'; }
+    catch { msg.textContent = 'Select the text and copy it.'; }
+    return;
+  }
+  if (!box.value.trim()) { msg.textContent = 'Paste a saved casino first.'; return; }
+  if (!importArmed) { importArmed = true; msg.textContent = 'This replaces your current casino. Click Import again to confirm.'; return; }
+  const res = importSave(box.value.trim());
+  importArmed = false;
+  if (!res.ok) { msg.textContent = res.reason; return; }
+  msg.textContent = 'Imported. Reloading...';
+  setTimeout(() => location.reload(), 500);
 }
 
 function financeHTML() {
@@ -274,6 +304,10 @@ export function showWin() {
 }
 
 export function initUI(onToast, onChange) {
+  $('modal').addEventListener('input', e => {
+    const v = e.target.closest('[data-vol]');
+    if (v) setVolume(v.dataset.vol, v.value / 100);
+  });
   $('modal').addEventListener('click', e => {
     if (e.target.closest('#keep-playing')) { GameState.tickSpeed = 1; closeModal(); return onChange(); }
     if (e.target === $('modal') && !tab) return; // the finale screens need a choice
@@ -281,6 +315,8 @@ export function initUI(onToast, onChange) {
     const t = e.target.closest('[data-tab]');
     if (t) { sfx('click'); tab = t.dataset.tab; return buildModal(); }
     if (e.target.closest('#new-game')) return resetGame();
+    if (e.target.closest('#save-export')) return saveAction('export');
+    if (e.target.closest('#save-import')) return saveAction('import');
     const rs = e.target.closest('[data-research]');
     if (rs) {
       const res = startResearch(rs.dataset.research);
