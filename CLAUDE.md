@@ -55,6 +55,8 @@ Files: `state.js` (catalog, GameState, ledger via `earn()`), `iso.js`, `assets.j
 
 Art pipeline (`tools/art`): `build_all.sh people props icons room hero` renders with Blender (finished frames are skipped, so delete a PNG in `tools/art/out` to redo it), then `python3 tools/art/pack.py` builds `assets/`. Sprites use a true 2:1 ortho camera (30 degree elevation) at 3x the base tile size. Each prop has body, shadow, glow and bloom layers; people have 5 rendered facings (3 mirrored) with idle, 6 walk and 2 play frames.
 
+Shipping: `sh tools/package.sh` zips the playable files to `dist/` (git-ignored); `.github/workflows/pages.yml` deploys to GitHub Pages from `main`. `favicon.svg` is a hand-written vector, the one asset not made in Blender. There is no `og:image` because social cards need an absolute URL; add one once there is a domain.
+
 Balance test: `node tools/balance.mjs <bot|slots|slots-cage|tables> [days]` runs the real simulation headlessly.
 
 Art direction: Las Vegas 1962. Walnut, brass, baize, oxblood fan carpet, ledger paper. Limelight for display type, Barlow Semi Condensed for the interface. The bulb-lit bankroll marquee is the one showy UI element; keep everything around it quiet. No emoji in the interface.
