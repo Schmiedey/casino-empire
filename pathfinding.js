@@ -1,7 +1,7 @@
 // Grid A* (8-directional, no corner cutting) that routes around placed objects.
-import { GRID, objectAt } from './state.js';
+import { GRID, objectAt, floorWidth } from './state.js';
 
-export const walkable = (x, y) => x >= 0 && y >= 0 && x < GRID && y < GRID && !objectAt(x, y);
+export const walkable = (x, y) => x >= 0 && y >= 0 && x < floorWidth() && y < GRID && !objectAt(x, y);
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 

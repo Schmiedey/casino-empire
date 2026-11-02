@@ -1,5 +1,5 @@
 // Autonomous guests: spawning, the NPC state machine, trash, and the shared Mover base class.
-import { GameState, CATALOG, ENTRANCE, GRID, isGame, hasDealer, betOf, edgeOf, earn, addPopup } from './state.js';
+import { GameState, CATALOG, ENTRANCE, GRID, floorWidth, isGame, hasDealer, betOf, edgeOf, earn, addPopup } from './state.js';
 import { findPath, standTiles, toNodes, walkable } from './pathfinding.js';
 import { crowdNow, guestCashMult } from './events.js';
 import { sfx } from './sound.js';
@@ -51,7 +51,7 @@ export function appealOf(obj) {
 
 export function spawnTrash(x, y) {
   const t = GameState.trash, tx = Math.floor(x), ty = Math.floor(y);
-  if (t.length >= 40 || tx < 0 || ty < 0 || tx >= GRID || ty >= GRID) return;
+  if (t.length >= 40 || tx < 0 || ty < 0 || tx >= floorWidth() || ty >= GRID) return;
   if (t.some(s => s.x === tx && s.y === ty)) return;
   t.push({ x: tx, y: ty, kind: Math.random() < 0.5 ? 'cup' : 'spill', claimed: false });
 }

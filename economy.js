@@ -1,5 +1,5 @@
 // Money and management: hiring, wages, upkeep, staffing alerts, research and bankruptcy.
-import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, earn, closeHour, isGame, hasDealer, fmtMoney } from './state.js';
+import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, nextWing, earn, closeHour, isGame, hasDealer, fmtMoney } from './state.js';
 import { Staff } from './staff.js';
 import { rollEvents } from './events.js';
 import { checkGoals, assetValue } from './goals.js';
@@ -13,6 +13,15 @@ export function hire(role) {
   if (GameState.cash < t.hire) return { ok: false, reason: 'Not enough cash' };
   earn(-t.hire, 'capex');
   GameState.staff.push(new Staff(role));
+  return { ok: true };
+}
+
+export function expandFloor() {
+  const wing = nextWing();
+  if (!wing) return { ok: false, reason: 'The whole floor is open' };
+  if (GameState.cash < wing.cost) return { ok: false, reason: 'Not enough cash' };
+  earn(-wing.cost, 'capex');
+  GameState.floorLevel++;
   return { ok: true };
 }
 

@@ -2,6 +2,8 @@
 export const TILE_W = 64;
 export const TILE_H = 32;
 export const GRID = 24;
+// The room is baked at full size; players open it up in wings, front to back, as the casino grows.
+export const FLOOR_STEPS = [{ w: 12 }, { w: 16, cost: 30000 }, { w: 20, cost: 75000 }, { w: 24, cost: 150000 }];
 export const WALL_H = 94;
 export const ENTRANCE = { x: 0, y: 12 };
 export const MIN_PER_TICK = 1; // 1 tick = 1 game minute
@@ -59,6 +61,7 @@ export const GameState = {
   day: 1,
   timeOfDay: 9 * 60, // minutes since midnight
   gridSize: GRID,
+  floorLevel: 0, // index into FLOOR_STEPS
   selectedTool: null, // null | 'demolish' | catalog id
   selectedObject: null, // object open in the inspector
   rotation: 0,
@@ -83,6 +86,13 @@ let nextId = 1;
 const occ = Array.from({ length: GRID }, () => Array(GRID).fill(null));
 
 export const footprint = (def, rot) => (rot % 2 ? { w: def.h, h: def.w } : { w: def.w, h: def.h });
+export const floorWidth = () => FLOOR_STEPS[GameState.floorLevel].w;
+export const nextWing = () => FLOOR_STEPS[GameState.floorLevel + 1] || null;
+// Saves from before wings existed may have built anywhere, so open whatever they already use.
+export function fitFloorToObjects() {
+  while (nextWing() && GameState.objects.some(o => o.x + o.w > floorWidth())) GameState.floorLevel++;
+}
+
 export const isReserved = (x, y) => y === ENTRANCE.y && x <= 2; // keep the entrance walkway clear
 export const objectAt = (x, y) => (x >= 0 && y >= 0 && x < GRID && y < GRID ? occ[x][y] : null);
 export const isGame = o => CATALOG[o.type].cat === 'games';
@@ -104,6 +114,7 @@ export function checkPlacement(id, ax, ay, rot) {
   for (let x = ax; x < ax + fp.w && !reason; x++) {
     for (let y = ay; y < ay + fp.h; y++) {
       if (x < 0 || y < 0 || x >= GRID || y >= GRID) { reason = 'Outside the casino floor'; break; }
+      if (x >= floorWidth()) { reason = 'Expand the floor to build here'; break; }
       if (isReserved(x, y)) { reason = 'Keep the entrance clear'; break; }
       if (occ[x][y]) { reason = 'Something is already there'; break; }
       if (GameState.guests.some(g => Math.floor(g.x) === x && Math.floor(g.y) === y)) { reason = 'A guest is in the way'; break; }

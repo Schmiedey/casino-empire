@@ -1,6 +1,6 @@
 // Top rail, chip dock, build tray, goal plaque and toasts (DOM overlay).
-import { CATALOG, CATEGORIES, STAFF_TYPES, RESEARCH, GameState, fmtMoney, fmtTime, isUnlocked } from './state.js';
-import { hire, fire, wageOf, creditLimit } from './economy.js';
+import { CATALOG, CATEGORIES, STAFF_TYPES, RESEARCH, GameState, FLOOR_STEPS, nextWing, fmtMoney, fmtTime, isUnlocked } from './state.js';
+import { hire, fire, wageOf, creditLimit, expandFloor } from './economy.js';
 import { crowdSlot, eventNow, crowdNow } from './events.js';
 import { currentGoal, currentLicense } from './goals.js';
 import { thumb } from './assets.js';
@@ -25,12 +25,14 @@ export function initHUD(handlers) {
     if (['finance', 'research', 'goals', 'wardrobe'].includes(b.dataset.cat)) { closeFlyout(); onModal(b.dataset.cat); }
     else toggleCat(b.dataset.cat);
   });
+  $('expand').addEventListener('click', buyWing);
   $('goal').addEventListener('click', () => { sfx('click'); onModal('goals'); });
   $('speeds').addEventListener('click', e => {
     const b = e.target.closest('[data-speed]');
     if (b) { sfx('click'); onSpeed(Number(b.dataset.speed)); }
   });
   $('flyout').addEventListener('click', e => {
+    if (e.target.closest('[data-expand]')) return buyWing();
     const tool = e.target.closest('[data-tool]');
     if (tool) {
       sfx(tool.dataset.locked ? 'error' : 'click');
@@ -99,6 +101,10 @@ function renderFlyout() {
   if (openCat === 'staff') html = staffHTML();
   else {
     if (openCat === 'build') {
+      const wing = nextWing(); // also here because the goal column is hidden on small screens
+      if (wing) html += `<button class="row" data-expand data-cost="${wing.cost}"><img src="${thumb('props', 'decor_plant_0')}" alt="">
+        <div><b>Open the next wing</b><small>${wing.w - FLOOR_STEPS[GameState.floorLevel].w} more columns of floor to build on</small></div>
+        <span class="price">${fmtMoney(wing.cost)}</span></button>`;
       html += `<button class="row" data-tool="demolish"><img src="${thumb('props', 'trash_cup_0')}" alt="">
         <div><b>Demolish</b><small>Click anything you own for a 50% refund</small></div></button>`;
     }
@@ -189,8 +195,24 @@ function updateHint() {
   hint.classList.toggle('hidden', !text || s.goals.index > 0);
 }
 
+function buyWing() {
+  const wing = nextWing(), res = expandFloor();
+  if (res.ok) { sfx('cash'); toast(`You opened a new wing of the floor for ${fmtMoney(wing.cost)}.`, 'goal'); if (openCat === 'build') renderFlyout(); else updateHUD(); }
+  else { sfx('error'); toast(res.reason, 'bad'); }
+}
+
+function updateExpand() {
+  const wing = nextWing(), btn = $('expand');
+  btn.classList.toggle('hidden', !wing);
+  if (!wing) return;
+  btn.classList.toggle('poor', GameState.cash < wing.cost);
+  btn.innerHTML = `Open the next wing, ${fmtMoney(wing.cost)}<small>${wing.w - FLOOR_STEPS[GameState.floorLevel].w} more columns of floor</small>`;
+  btn.title = 'Unlocks more of the casino floor to build on.';
+}
+
 function updateGoalPanel() {
   updateHint();
+  updateExpand();
   const goal = currentGoal();
   $('goal-license').textContent = currentLicense();
   if (!goal) {

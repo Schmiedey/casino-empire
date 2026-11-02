@@ -1,5 +1,5 @@
 // Hired staff: dealers run tables, guards patrol and catch cheaters, janitors clean trash.
-import { GameState, ENTRANCE, GRID, earn, addPopup, objectAt } from './state.js';
+import { GameState, ENTRANCE, GRID, floorWidth, earn, addPopup, objectAt } from './state.js';
 import { Mover, dealerTile } from './entities.js';
 import { findPath, toNodes, walkable } from './pathfinding.js';
 import { sfx } from './sound.js';
@@ -90,7 +90,7 @@ export class Staff extends Mover {
     if (this.path.length) return;
     if (this.idle-- > 0) return;
     for (let i = 0; i < 8; i++) {
-      const x = Math.floor(Math.random() * GRID), y = Math.floor(Math.random() * GRID);
+      const x = Math.floor(Math.random() * floorWidth()), y = Math.floor(Math.random() * GRID);
       if (!walkable(x, y)) continue;
       const p = findPath(this.tx, this.ty, [{ x, y }]);
       if (p && p.length) { this.walk(p); this.idle = 2 + Math.floor(Math.random() * 4); return; }

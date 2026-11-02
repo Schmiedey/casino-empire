@@ -70,6 +70,10 @@ svg { display: block; fill: currentColor; }
 .meter > * { display: block; height: 100%; background: linear-gradient(90deg, var(--brass), var(--brass-lt)); transition: width .4s; }
 #event, #toolchip { padding: 6px 12px; border-radius: 3px; font-weight: 600; font-size: 14px; background: rgba(25, 13, 8, .92); box-shadow: 0 0 0 1px var(--brass-dk); }
 #event { color: var(--brass-lt); }
+#expand { width: 100%; padding: 8px 12px; border-radius: 3px; text-align: left; font-weight: 600; font-size: 14px; color: var(--brass-lt); background: rgba(25, 13, 8, .92); box-shadow: 0 0 0 1px var(--brass-dk); }
+#expand:hover { background: rgba(48, 28, 16, .95); }
+#expand.poor { opacity: .6; }
+#expand small { display: block; font-weight: 500; font-size: 12.500px; opacity: .8; }
 #hint { width: 100%; padding: 8px 12px; border-radius: 3px; font-size: 13.500px; line-height: 1.35; color: var(--brass-lt); background: rgba(25, 13, 8, .92); box-shadow: 0 0 0 1px var(--brass); }
 
 /* ---- right column ---- */

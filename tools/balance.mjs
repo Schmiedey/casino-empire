@@ -1,8 +1,8 @@
 // Headless balance test: node tools/balance.mjs <bot|slots|slots-cage|tables> [days]
 // Runs the real simulation with no browser, one scenario per process because game state is a singleton.
-import { GameState as G, CATALOG, RESEARCH, placeObject, checkPlacement, isUnlocked, advanceTick } from '../state.js';
+import { GameState as G, CATALOG, RESEARCH, placeObject, checkPlacement, isUnlocked, advanceTick, nextWing, FLOOR_STEPS } from '../state.js';
 import { tickGuests, updateGuests } from '../entities.js';
-import { tickEconomy, hourly, hire, startResearch } from '../economy.js';
+import { tickEconomy, hourly, hire, startResearch, expandFloor } from '../economy.js';
 import { GOALS, netWorth } from '../goals.js';
 
 const [scenario = 'bot', daysArg] = process.argv.slice(2);
@@ -35,8 +35,8 @@ const BOT_ORDER = [...row('slot_machine', 5, 6, 4, 2), ['drink_bar', 4, 9], ['re
   ...dealt('baccarat_table', 4, 1), ...dealt('baccarat_table', 9, 1), ...dealt('baccarat_table', 14, 1), ...dealt('baccarat_table', 19, 1)];
 
 function buyNext(queue) {
-  while (queue.length) {
-    const [a, b, c] = queue[0];
+  for (let i = 0; i < queue.length;) {
+    const [a, b, c] = queue[i];
     if (a === 'hire') {
       if (G.cash < 1500) return;
       hire(b);
@@ -44,9 +44,15 @@ function buyNext(queue) {
       if (!isUnlocked(a)) return;
       const cost = CATALOG[a].cost;
       if (G.cash < cost + (cost >= 5000 ? 15000 : 2000)) return;
-      if (!placeObject(a, b, c, 0) && checkPlacement(a, b, c, 0).reason.includes('guest')) return;
+      const res = checkPlacement(a, b, c, 0);
+      if (res.reason.includes('Expand')) { // this spot is in a wing that is still closed
+        if (G.cash >= nextWing().cost + 30000) { expandFloor(); continue; }
+        i++; // build the rest meanwhile and come back for this one
+        continue;
+      }
+      if (!placeObject(a, b, c, 0) && res.reason.includes('guest')) return;
     }
-    queue.shift();
+    queue.splice(i, 1);
   }
 }
 
@@ -67,6 +73,7 @@ if (scenario === 'bot') {
   console.log(log.join('\n'));
   console.log({ won: G.goals.wonDay, bankrupt: G.bankrupt, day: G.day, cash: Math.round(G.cash), worth: Math.round(netWorth()), stars: +G.reputation.toFixed(2) });
 } else {
+  G.floorLevel = FLOOR_STEPS.length - 1; // these layouts use the whole room
   G.goals.index = GOALS.length; // goal rewards would distort the income figures
   G.goals.wonDay = 0;
   G.cash = 100000;

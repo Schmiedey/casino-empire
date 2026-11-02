@@ -1,5 +1,5 @@
 // Autosave to localStorage (guests are not saved; they simply start arriving again).
-import { GameState, CATALOG, restoreObject } from './state.js';
+import { GameState, CATALOG, restoreObject, fitFloorToObjects } from './state.js';
 import { Staff } from './staff.js';
 import { Boss } from './boss.js';
 
@@ -8,9 +8,9 @@ const KEY = 'casino-empire-save-v1';
 export function saveGame() {
   const s = GameState;
   const data = {
-    version: 2, // bump when a change to state.js would make older saves unsafe to load
+    version: 3, // bump when a change to state.js would make older saves unsafe to load
     cash: s.cash, reputation: s.reputation, day: s.day, timeOfDay: s.timeOfDay, jackpotPool: s.jackpotPool,
-    research: s.research, ledger: s.ledger, stats: s.stats, goals: s.goals, event: s.event,
+    floorLevel: s.floorLevel, research: s.research, ledger: s.ledger, stats: s.stats, goals: s.goals, event: s.event,
     bossSprite: s.boss ? s.boss.sprite : 'boss',
     objects: s.objects.map(o => ({ type: o.type, x: o.x, y: o.y, rot: o.rot, bet: o.bet, houseEdge: o.houseEdge, profit: o.profit, rounds: o.rounds })),
     staff: s.staff.map(st => st.role),
@@ -36,7 +36,9 @@ export function loadGame() {
   if (data.goals) s.goals = data.goals;
   if (data.event) s.event = data.event;
   s.boss = new Boss(data.bossSprite || 'boss');
+  s.floorLevel = data.floorLevel || 0;
   for (const d of data.objects) if (CATALOG[d.type]) restoreObject(d);
+  fitFloorToObjects();
   for (const role of data.staff || []) s.staff.push(new Staff(role));
   return true;
 }

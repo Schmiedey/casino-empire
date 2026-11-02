@@ -1,5 +1,5 @@
 // Scene rendering: baked room, floor light, shadows, depth-sorted sprites, bloom, color grade, overlays.
-import { GRID, ENTRANCE, CATALOG, FACING, GameState, anchorFor, checkPlacement, objectAt, fmtMoney } from './state.js';
+import { GRID, ENTRANCE, CATALOG, floorWidth, FACING, GameState, anchorFor, checkPlacement, objectAt, fmtMoney } from './state.js';
 import { camera, gridToScreen, poly, gridSpace } from './iso.js';
 import { atlas } from './assets.js';
 import { drawObject, drawGlow, drawBloom, drawShadow, drawLightPool } from './art.js';
@@ -13,6 +13,20 @@ const MONEY_FONT = '"Barlow Semi Condensed", sans-serif';
 function drawRoom(ctx) {
   const r = atlas.frames.room, k = camera.zoom / r.scale, o = gridToScreen(0, 0);
   ctx.drawImage(atlas.img.room, o.x - r.ax * k, o.y - r.ay * k, r.w * k, r.h * k);
+}
+
+// The part of the baked room the player has not bought yet: dimmed, behind a brass rope.
+function drawLockedWing(ctx) {
+  const w = floorWidth();
+  if (w >= GRID) return;
+  const P = gridToScreen;
+  poly(ctx, [P(w, 0), P(GRID, 0), P(GRID, GRID), P(w, GRID)], 'rgba(12,6,3,.62)');
+  ctx.save();
+  ctx.setLineDash([10 * camera.zoom, 7 * camera.zoom]);
+  const a = P(w, 0, 10), b = P(w, GRID, 10);
+  ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 3 * camera.zoom;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  ctx.restore();
 }
 
 // ---- entrance marquee: the one thing in the room that always moves -------------
@@ -117,6 +131,7 @@ export function render(ctx, vw, vh, t, view) {
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
 
   drawRoom(ctx);
+  drawLockedWing(ctx);
   if (view.tool) drawGrid(ctx);
 
   ctx.save();
