@@ -30,7 +30,7 @@ const LAYOUTS = {
 const dealt = (t, x, y) => [[t, x, y], ['hire', 'dealer']];
 const BOT_ORDER = [...row('slot_machine', 5, 6, 4, 2), ['drink_bar', 4, 9], ['restroom', 8, 9], ...hires('janitor', 1), ...hires('guard', 1), ['atm', 12, 9],
   ...dealt('blackjack_table', 5, 13), ['cashier_cage', 21, 15], ...dealt('blackjack_table', 9, 13), ...dealt('blackjack_table', 13, 13), ...dealt('blackjack_table', 17, 13),
-  ['drink_bar', 16, 9], ['restroom', 20, 9], ...hires('janitor', 1), ...hires('guard', 1), ['drink_bar', 6, 11], ['restroom', 10, 11], ['drink_bar', 14, 11], ['restroom', 18, 11],
+  ['drink_bar', 16, 9], ['restroom', 20, 9], ...hires('janitor', 3), ...hires('guard', 1), ['drink_bar', 6, 11], ['restroom', 10, 11], ['drink_bar', 14, 11], ['restroom', 18, 11],
   ...dealt('poker_table', 4, 17), ...dealt('poker_table', 8, 17), ...dealt('poker_table', 12, 17), ...dealt('poker_table', 16, 17),
   ...dealt('baccarat_table', 4, 1), ...dealt('baccarat_table', 9, 1), ...dealt('baccarat_table', 14, 1), ...dealt('baccarat_table', 19, 1)];
 

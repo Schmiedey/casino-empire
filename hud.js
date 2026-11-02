@@ -161,10 +161,12 @@ export function updateHUD() {
   if (t) chip.textContent = t === 'demolish' ? 'Demolishing. Esc to stop.' : `Placing ${CATALOG[t].name}. R to rotate, Esc to stop.`;
 }
 
+const TRASH_ALERT = 8;
+
 function updateAlert() {
   const s = GameState, alert = $('alert');
-  const broke = s.cash < 0;
-  alert.classList.toggle('hidden', !broke && !s.alerts.length);
+  const broke = s.cash < 0, messy = s.trash.length >= TRASH_ALERT; // trash drags reputation down until a janitor clears it
+  alert.classList.toggle('hidden', !broke && !s.alerts.length && !messy);
   alert.classList.toggle('money', broke);
   if (broke) {
     alert.textContent = `Overdrawn. Bankrupt at ${fmtMoney(-creditLimit())}`;
@@ -172,6 +174,9 @@ function updateAlert() {
   } else if (s.alerts.length) {
     alert.textContent = s.alerts.length > 1 ? `${s.alerts.length} tables need dealers` : 'A table needs a dealer';
     alert.title = 'Click to go to the table. Hire a dealer from the Staff chip.';
+  } else {
+    alert.textContent = 'Trash is hurting your stars';
+    alert.title = 'Hire another janitor from the Staff chip.';
   }
 }
 

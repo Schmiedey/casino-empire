@@ -98,10 +98,27 @@ function financeHTML() {
     <p class="chart-cap">Profit each hour, last 24 hours</p>
     <canvas id="fin-chart" width="1520" height="400"></canvas>
     <div id="fin-kinds"></div>
+    <p class="chart-cap" style="margin-top:14px">Why guests left, recent days</p>
+    <div id="fin-exits"></div>
+    <p id="fin-advice"></p>
     <div class="foot"><span id="fin-foot"></span><button id="new-game" class="ghost-btn">Start over</button></div>`;
 }
 
 const KIND_LABELS = { game: 'Game winnings', payout: 'Payouts to guests', drinks: 'Drink sales', fees: 'ATM fees', tips: 'Cashier tips', security: 'Recovered from cheaters', goals: 'Goal rewards', fines: 'Fines', upkeep: 'Upkeep', wages: 'Wages' };
+
+const EXIT_LABELS = { done: 'Left satisfied', waited: 'Gave up waiting for a game', broke: 'Ran out of money', tilted: 'Tilted out', unhappy: 'Left unhappy' };
+
+// The first problem that stands out, in plain words; thresholds are shares of recent departures.
+function exitAdvice(exits, needs, total) {
+  if (total < 10) return 'Not enough guests yet to say what is going wrong.';
+  const share = n => (n || 0) / total, s = GameState;
+  if (share(exits.waited) >= 0.15) return 'Many guests gave up waiting. Add games, or staff the tables that have no dealer.';
+  if (share(needs.thirst) >= 0.2) return 'Guests are leaving thirsty. Add a drink bar.';
+  if (share(needs.bladder) >= 0.2) return 'Guests are leaving desperate for a restroom. Add one.';
+  if (share(exits.broke) >= 0.12) return 'Guests are running out of money. Add an ATM or lower your bets.';
+  if (s.trash.length >= 8) return `Trash is piling up and costing you stars. Hire ${s.staff.some(st => st.role === 'janitor') ? 'another janitor' : 'a janitor'}.`;
+  return 'Nothing stands out. Keep building and watch your stars.';
+}
 
 function updateFinance() {
   const L = GameState.ledger;
@@ -116,6 +133,13 @@ function updateFinance() {
     const v = kinds[k] || 0;
     return `<div><span>${KIND_LABELS[k]}</span><b class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${money(v)}</b></div>`;
   }).join('');
+  const exits = GameState.stats.exits || {}, needs = GameState.stats.needs || {};
+  const total = Object.values(exits).reduce((n, v) => n + v, 0);
+  $('fin-exits').innerHTML = Object.keys(EXIT_LABELS).map(k => {
+    const v = exits[k] || 0;
+    return `<div><span>${EXIT_LABELS[k]}</span><b>${total ? Math.round(v / total * 100) : 0}%</b></div>`;
+  }).join('');
+  $('fin-advice').textContent = exitAdvice(exits, needs, total);
   $('fin-foot').textContent = `${GameState.stats.visits.toLocaleString('en-US')} guests served, ${GameState.stats.caught} cheaters caught, ${money(L.capex)} invested in the floor`;
   drawChart(hours);
 }
@@ -245,7 +269,7 @@ export function showBankrupt() {
 }
 
 export function showWin() {
-  showFinale(`<h2>You built a Casino Empire</h2><p>You earned every license by day ${GameState.goals.wonDay}, with a net worth of ${money(netWorth())} and ${GameState.stats.visits.toLocaleString('en-US')} guests served.</p>
+  showFinale(`<h2>You built a Casino Empire</h2><p>You earned the Casino Empire license on day ${GameState.goals.wonDay}, with a net worth of ${money(netWorth())} and ${GameState.stats.visits.toLocaleString('en-US')} guests served.</p>
     <button id="keep-playing" class="ink-btn">Keep playing</button><button id="new-game" class="ink-btn">Open a new casino</button>`);
 }
 

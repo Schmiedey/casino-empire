@@ -30,8 +30,13 @@ export const GOALS = [
   { name: 'High Stakes', desc: 'Research High Roller Poker', reward: 10000, license: 'Regional Gaming License', progress: researched('high_roller_poker') },
   { name: 'Half a Million', desc: 'Reach a net worth of $500,000', reward: 25000, progress: worth(500000) },
   { name: 'The Whale Room', desc: 'Research VIP Baccarat', reward: 25000, license: 'International Gaming License', progress: researched('vip_baccarat') },
-  { name: 'Casino Empire', desc: `Hold a ${fmtMoney(WIN_WORTH)} net worth and ${WIN_STARS}★ at the same time`, reward: 100000, license: 'Casino Empire',
+  { name: 'Casino Empire', desc: `Hold a ${fmtMoney(WIN_WORTH)} net worth and ${WIN_STARS}★ at the same time`, reward: 100000, license: 'Casino Empire', win: true,
     progress: () => ({ pct: Math.min(ratio(netWorth(), WIN_WORTH), ratio(GameState.reputation, WIN_STARS)), text: `${fmtMoney(netWorth())} · ${GameState.reputation.toFixed(1)}★` }) },
+  // After the win the game carries on; these are for players who keep building.
+  { name: 'Standing Room Only', desc: 'Have 75 guests on the floor at once', reward: 150000,
+    progress: () => ({ pct: ratio(GameState.guests.length, 75), text: `${GameState.guests.length} / 75 guests` }) },
+  { name: 'Four Star Casino', desc: 'Reach a 4.0★ reputation', reward: 200000, license: 'Grand Casino Charter', progress: stars(4) },
+  { name: 'Eight Figures', desc: 'Reach a net worth of $10,000,000', reward: 500000, license: 'Legend of the Strip', progress: worth(10000000) },
 ];
 
 export const currentGoal = () => GOALS[GameState.goals.index] || null;
@@ -52,6 +57,6 @@ export function checkGoals(notify, onWin) {
   s.goals.index++;
   sfx('goal');
   earn(goal.reward, 'goals');
-  if (!currentGoal()) { s.goals.wonDay = s.day; return onWin(); } // the win screen says it all; no toast over it
+  if (goal.win) { s.goals.wonDay = s.day; return onWin(); } // the win screen says it all; no toast over it
   notify(`${goal.name} complete: +${fmtMoney(goal.reward)}${goal.license ? `. You earned the ${goal.license}.` : ''}`, 'goal');
 }

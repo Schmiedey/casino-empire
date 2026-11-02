@@ -190,7 +190,8 @@ export class Guest extends Mover {
     return false;
   }
 
-  startLeaving() {
+  startLeaving(why) {
+    this.why ??= why; // the first reason sticks, for the Finance page's exit report
     if (this.tryCashOut()) return;
     this.release();
     this.busy = false;
@@ -205,6 +206,11 @@ export class Guest extends Mover {
     this.dead = true;
     if (this.whale) whaleExit(this);
     const s = GameState;
+    const exits = (s.stats.exits ||= {}), needs = (s.stats.needs ||= {});
+    const why = this.why || 'done';
+    exits[why] = (exits[why] || 0) + 1;
+    if (this.thirst > 75) needs.thirst = (needs.thirst || 0) + 1;
+    if (this.bladder > 80) needs.bladder = (needs.bladder || 0) + 1;
     s.reputation = clamp(s.reputation + (clamp((this.happiness + 15) / 20, 0, 5) - s.reputation) * 0.025, 0, 5);
     s.stats.visits++;
   }
@@ -248,7 +254,7 @@ export class Guest extends Mover {
       if (this.chooseGame()) return;
       const minBet = Math.min(...g.objects.filter(isGame).map(betOf));
       if (this.cash < minBet) return this.handleBroke();
-      if (--this.patience <= 0) { this.happiness -= 8; this.startLeaving(); }
+      if (--this.patience <= 0) { this.happiness -= 8; this.startLeaving('waited'); }
     } else if (this.state === 'GAMBLING') {
       const need = this.needAmenity();
       if (need && this.startAmenity(need)) return;
@@ -280,7 +286,7 @@ export class Guest extends Mover {
     if (!this.atmUsed && this.goToNearest('atm')) return;
     this.say("I'm broke", 'bad', 3);
     this.happiness -= 15;
-    this.startLeaving();
+    this.startLeaving('broke');
   }
 
   finishAmenity() {
@@ -332,8 +338,9 @@ export class Guest extends Mover {
     }
     this.happiness = clamp(this.happiness + (0.08 - edgeOf(obj)) * 15, 0, 100);
 
-    if (this.tilt > 90) { this.say('Tilted', 'bad'); this.happiness -= 10; return this.startLeaving(); }
-    if (this.happiness < 8 || this.stay <= 0) return this.startLeaving();
+    if (this.tilt > 90) { this.say('Tilted', 'bad'); this.happiness -= 10; return this.startLeaving('tilted'); }
+    if (this.happiness < 8) return this.startLeaving('unhappy');
+    if (this.stay <= 0) return this.startLeaving();
     if (this.cash < betOf(obj)) return this.handleBroke();
     if (Math.random() < 0.1) this.chooseGame(obj);
   }

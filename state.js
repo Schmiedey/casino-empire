@@ -171,10 +171,15 @@ export function addPopup(gx, gy, text, color) {
   if (GameState.popups.length < 12) GameState.popups.push({ gx, gy, text, color, age: 0 });
 }
 
+// Exit tallies feed the Finance page's report; halving them nightly keeps it about the last couple of days.
+function fadeExitStats() {
+  for (const k of ['exits', 'needs']) for (const r in GameState.stats[k] || {}) GameState.stats[k][r] *= 0.5;
+}
+
 export function advanceTick() {
   GameState.tick++;
   GameState.timeOfDay += MIN_PER_TICK;
-  if (GameState.timeOfDay >= 24 * 60) { GameState.timeOfDay -= 24 * 60; GameState.day++; }
+  if (GameState.timeOfDay >= 24 * 60) { GameState.timeOfDay -= 24 * 60; GameState.day++; fadeExitStats(); }
 }
 
 export const fmtMoney = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');

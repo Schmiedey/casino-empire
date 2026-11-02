@@ -68,5 +68,6 @@ Deviations from the spec above, made for balance:
 - Reputation: each departing guest moves it 2.5% toward (happiness + 15) / 20. Stars also set guest wealth (cash x (0.6 + 0.2 x stars)) and whale odds (4% per star, from 3 stars).
 - Bankruptcy at -($5,000 + 40% of asset resale value), with a warning each hour while overdrawn.
 - Goals complete at most once per in-game hour, so each gets its moment.
-- Win: $1M net worth and 3.5 stars at the same time, after the earlier goals. The game continues after winning.
+- Win: $1M net worth and 3.5 stars at the same time, after the earlier goals. The game continues after winning, with three post-win goals (75 guests at once, 4.0 stars, $10M).
+- Trash costs reputation every tick (up to 10 pieces count), so janitors are the cheapest way to raise stars; a HUD alert shows at 8+ pieces. The Finance page reports why guests left (exit reasons fade by half each night) with a one-line fix.
 - Controls: WASD/drag pan, wheel zoom, R rotate, Esc cancel, Space pause, 1/2/3 speed, M mute, click a placed object to inspect (bet + house edge sliders).
