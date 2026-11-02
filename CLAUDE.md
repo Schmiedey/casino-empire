@@ -69,6 +69,7 @@ Deviations from the spec above, made for balance:
 - Bankruptcy at -($5,000 + 40% of asset resale value), with a warning each hour while overdrawn.
 - Goals complete at most once per in-game hour, so each gets its moment.
 - Win: $1M net worth and 3.5 stars at the same time, after the earlier goals. The game continues after winning, with three post-win goals (75 guests at once, 4.0 stars, $10M).
+- Threats (`events.js`): a 3-hour "Card sharps in town" wave raises the cheater spawn rate from 4% to 30% (guards counter it); a rival casino can poach one staff member (60% fail with Staff Training researched, needs 2+ staff); health inspector fines scale to 1% of net worth (min $1,000). Event chance per hour is 5%, rising to 8% once the third goal is done. The balance bot rehires poached staff.
 - Floor wings: the room is baked at 24x24, but play starts on the first 12 columns (x < 12). Wings of +4 columns cost $30k / $75k / $150k (`FLOOR_STEPS` in `state.js`), bought from the left column or the top of the Build tray. Locked tiles are dimmed behind a brass rope, not walkable, and not buildable. Saves from before wings open whatever columns their objects already use.
 - Trash costs reputation every tick (up to 10 pieces count), so janitors are the cheapest way to raise stars; a HUD alert shows at 8+ pieces. The Finance page reports why guests left (exit reasons fade by half each night) with a one-line fix.
 - Controls: WASD/drag pan, wheel zoom, R rotate, Esc cancel, Space pause, 1/2/3 speed, M mute, click a placed object to inspect (bet + house edge sliders).

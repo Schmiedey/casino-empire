@@ -1,7 +1,7 @@
 // Autonomous guests: spawning, the NPC state machine, trash, and the shared Mover base class.
 import { GameState, CATALOG, ENTRANCE, GRID, floorWidth, isGame, hasDealer, betOf, edgeOf, earn, addPopup } from './state.js';
 import { findPath, standTiles, toNodes, walkable } from './pathfinding.js';
-import { crowdNow, guestCashMult } from './events.js';
+import { crowdNow, guestCashMult, cheaterRate } from './events.js';
 import { sfx } from './sound.js';
 import { feedJackpot, tryJackpot, whaleArrives, whaleTick, whaleExit } from './vip.js';
 
@@ -357,7 +357,7 @@ export function tickGuests() {
   rate *= clamp(open.length ? open.reduce((s, o) => s + appealOf(o), 0) / open.length : 1, 0.5, 1.4);
   if (seats > 0 && g.guests.length < cap && Math.random() < rate) {
     const whale = g.reputation >= 3 && open.some(o => betOf(o) >= 500) && Math.random() < 0.04 * g.reputation;
-    const guest = new Guest({ whale, cheater: !whale && Math.random() < 0.04 });
+    const guest = new Guest({ whale, cheater: !whale && Math.random() < cheaterRate() });
     g.guests.push(guest);
     if (whale) g.guests.push(...whaleArrives(guest, () => new Guest({})));
   }

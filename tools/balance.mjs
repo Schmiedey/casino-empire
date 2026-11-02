@@ -34,12 +34,18 @@ const BOT_ORDER = [...row('slot_machine', 5, 6, 4, 2), ['drink_bar', 4, 9], ['re
   ...dealt('poker_table', 4, 17), ...dealt('poker_table', 8, 17), ...dealt('poker_table', 12, 17), ...dealt('poker_table', 16, 17),
   ...dealt('baccarat_table', 4, 1), ...dealt('baccarat_table', 9, 1), ...dealt('baccarat_table', 14, 1), ...dealt('baccarat_table', 19, 1)];
 
+const hired = {}; // roles bought so far, so the bot can replace anyone a rival poaches
+function rehire() {
+  for (const role in hired) while (G.staff.filter(st => st.role === role).length < hired[role] && G.cash >= 1500) hire(role);
+}
+
 function buyNext(queue) {
   for (let i = 0; i < queue.length;) {
     const [a, b, c] = queue[i];
     if (a === 'hire') {
       if (G.cash < 1500) return;
       hire(b);
+      hired[b] = (hired[b] || 0) + 1;
     } else {
       if (!isUnlocked(a)) return;
       const cost = CATALOG[a].cost;
@@ -62,6 +68,7 @@ if (scenario === 'bot') {
   for (let t = 0; t < days * 1440 && !G.goals.wonDay && !G.bankrupt; t++) {
     if (t % 10 === 0) {
       buyNext(queue);
+      rehire();
       if (!G.research.active) {
         const next = ['marketing', 'high_roller_poker', 'vip_baccarat'].find(id => !G.research.done[id] && G.reputation >= RESEARCH[id].minRep && G.cash > RESEARCH[id].cost + 5000);
         if (next) startResearch(next);

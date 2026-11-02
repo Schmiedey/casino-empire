@@ -1,7 +1,7 @@
 // Money and management: hiring, wages, upkeep, staffing alerts, research and bankruptcy.
 import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, nextWing, earn, closeHour, isGame, hasDealer, fmtMoney } from './state.js';
 import { Staff } from './staff.js';
-import { rollEvents } from './events.js';
+import { rollEvents, eventHooks } from './events.js';
 import { checkGoals, assetValue } from './goals.js';
 
 export const hooks = { notify: () => {}, bankrupt: () => {}, win: () => {} }; // wired up by main.js
@@ -31,6 +31,7 @@ export function fire(staff) {
   if (staff.chase) staff.chase = null;
   GameState.staff.splice(GameState.staff.indexOf(staff), 1);
 }
+eventHooks.fire = fire;
 
 function assignDealers() {
   const tables = GameState.objects.filter(o => CATALOG[o.type].requiresDealer && !o.dealer);
