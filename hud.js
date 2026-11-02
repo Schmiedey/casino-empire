@@ -17,7 +17,7 @@ const CHIP_COLORS = { build: '#7b1a22', games: '#14603f', amenities: '#1b4a86', 
 export function initHUD(handlers) {
   ({ onTool, onSpeed, onModal } = handlers);
   $('dock').innerHTML = CATEGORIES.map(c =>
-    `<button class="chip" data-cat="${c.id}" style="--c:${CHIP_COLORS[c.id]}"><span class="disc">${c.id === 'wardrobe' ? '<svg viewBox="0 0 24 24" style="width:24px;height:24px;margin:auto;fill:var(--brass-lt)"><path d="M12 2a4 4 0 0 1 4 4v1h3a2 2 0 0 1 2 2v1h-2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V10H3V9a2 2 0 0 1 2-2h3V6a4 4 0 0 1 4-4zm2 5V6a2 2 0 1 0-4 0v1h4z"/></svg>' : `<img src="assets/icon_${c.id}.webp" alt="">`}</span><span>${c.label}</span></button>`).join('');
+    `<button class="chip" data-cat="${c.id}" style="--c:${CHIP_COLORS[c.id]}"><span class="disc"><img src="assets/icon_${c.id}.webp" alt=""></span><span>${c.label}</span></button>`).join('');
   $('dock').addEventListener('click', e => {
     const b = e.target.closest('[data-cat]');
     if (!b) return;

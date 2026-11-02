@@ -190,7 +190,7 @@ function updateGoals() {
 
 function wardrobeHTML() {
   const cur = GameState.boss ? GameState.boss.sprite : 'boss';
-  return `<h2>The Boss's Wardrobe</h2>
+  return `<h2><img src="assets/icon_wardrobe.webp" alt="" style="width:32px;height:32px;vertical-align:middle;margin-right:8px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))">The Boss's Wardrobe</h2>
     <p class="lede">Select your personal player model for the floor. Right-click any open floor tile to walk there, or click your Boss anytime to change wardrobe.</p>
     <div class="wardrobe-grid">${BOSS_ARCHETYPES.map(a => `
       <div class="wardrobe-card ${cur === a.id ? 'active' : ''}">

@@ -155,16 +155,42 @@ def render_icons():
         for s in (-1, 1):
             C.tube([(s * .17, 0, .7), (s * .32, 0, .68), (s * .3, 0, .52), (s * .14, 0, .48)], .018, p['brass'])
     def bust():
-        C.clear_props
+        C.clear_props()
         PE.build('dealer')
-    icons = {'build': PR.palm, 'games': PR.PROPS['slot_machine'][0], 'amenities': cocktail, 'staff': bust, 'finance': chips, 'research': book, 'goals': trophy}
+    def wardrobe():
+        p = P()
+        gold = C.mat('brass_gold', (.85, .62, .18), .22, metal=1.)
+        satin = C.mat('lapel_satin', (.018, .018, .022), .15, clear=.6)
+        suit = C.mat('suit_charcoal', (.08, .075, .085), .5)
+        shirt_col = C.mat('shirt_w', (.92, .9, .86), .4)
+        tie_col = C.mat('tie_red', (.65, .05, .05), .3)
+        hat_col = C.mat('hat_black', (.03, .03, .035), .45)
+        C.cyl(.18, .025, 0, 0, .012, gold, seg=24)
+        C.cyl(.02, .25, 0, 0, .12, gold, seg=16)
+        C.cyl(.09, .15, 0, 0, .26, suit, seg=20).scale = (1.1, .75, 1)
+        C.cyl(.11, .2, 0, 0, .36, suit, seg=20).scale = (1.16, .78, 1)
+        C.sph(.115, 0, 0, .46, suit, sc=(1.16, .78, .5), seg=20)
+        C.box(.034, .015, .18, 0, -.082, .38, shirt_col)
+        for s in (-1, 1):
+            C.box(.024, .014, .026, s * .024, -.086, .46, shirt_col, rot=(0, -s * .25, s * .2))
+            C.box(.035, .016, .18, s * .042, -.086, .37, satin, bevel=.004, rot=(0, -s * .14, 0))
+        C.box(.025, .012, .15, 0, -.09, .36, tie_col, bevel=.002)
+        C.box(.022, .014, .008, 0, -.093, .39, gold, bevel=.002)
+        C.box(.024, .01, .022, -.058, -.088, .43, gold, bevel=.002, rot=(0, 0, .28))
+        C.tube([(-.035, -.092, .32), (0, -.095, .29), (.035, -.092, .32)], .004, gold)
+        C.cyl(.03, .08, 0, 0, .48, gold, seg=16)
+        C.sph(.04, 0, 0, .54, gold, seg=16)
+        C.cyl(.19, .012, 0, .01, .56, hat_col, seg=24, rot=(.1, -.12, 0)).scale = (1.05, 1.2, 1)
+        C.cyl(.11, .09, 0, 0, .57, hat_col, r2=.095, seg=20, rot=(.1, -.12, 0)).scale = (.92, 1.05, 1)
+        C.cyl(.112, .02, 0, 0, .58, p['red'], seg=20, rot=(.1, -.12, 0)).scale = (.93, 1.06, 1)
+    icons = {'build': PR.palm, 'games': PR.PROPS['slot_machine'][0], 'amenities': cocktail, 'staff': bust, 'wardrobe': wardrobe, 'finance': chips, 'research': book, 'goals': trophy}
     for name, fn in icons.items():
         C.clear_props()
         for o in [o for o in bpy.data.objects if o.type == 'CAMERA']:
             bpy.data.objects.remove(o)
-        ht = {'build': .5, 'games': .72, 'amenities': .5, 'staff': .75, 'finance': .3, 'research': .08, 'goals': .4}[name]
+        ht = {'build': .5, 'games': .72, 'amenities': .5, 'staff': .75, 'wardrobe': .4, 'finance': .3, 'research': .08, 'goals': .4}[name]
         cam = C.iso_camera(256, 256, target=(0, 0, ht))
-        cam.data.ortho_scale = {'build': 1.6, 'games': 1.9, 'amenities': 1.35, 'staff': .9, 'finance': 1.3, 'research': 1.35, 'goals': 1.3}[name]
+        cam.data.ortho_scale = {'build': 1.6, 'games': 1.9, 'amenities': 1.35, 'staff': .9, 'wardrobe': .92, 'finance': 1.3, 'research': 1.35, 'goals': 1.3}[name]
         fn()
         for l in C.LIGHTS:
             l.hide_render = False
