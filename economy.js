@@ -1,0 +1,95 @@
+// Money and management: hiring, wages, upkeep, staffing alerts, research and bankruptcy.
+import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, earn, closeHour, isGame, hasDealer, fmtMoney } from './state.js';
+import { Staff } from './staff.js';
+import { rollEvents } from './events.js';
+import { checkGoals, assetValue } from './goals.js';
+
+export const hooks = { notify: () => {}, bankrupt: () => {}, win: () => {} }; // wired up by main.js
+
+export const wageOf = role => STAFF_TYPES[role].wage * (GameState.research.done.staff_training ? 0.85 : 1);
+
+export function hire(role) {
+  const t = STAFF_TYPES[role];
+  if (GameState.cash < t.hire) return { ok: false, reason: 'Not enough cash' };
+  earn(-t.hire, 'capex');
+  GameState.staff.push(new Staff(role));
+  return { ok: true };
+}
+
+export function fire(staff) {
+  staff.unassign();
+  if (staff.job) staff.job.claimed = false;
+  if (staff.chase) staff.chase = null;
+  GameState.staff.splice(GameState.staff.indexOf(staff), 1);
+}
+
+function assignDealers() {
+  const tables = GameState.objects.filter(o => CATALOG[o.type].requiresDealer && !o.dealer);
+  for (const d of GameState.staff) {
+    if (d.role !== 'dealer' || d.table || !tables.length) continue;
+    tables.sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y));
+    const t = tables.shift();
+    t.dealer = d; d.table = t;
+    d.goToPost();
+  }
+}
+
+export function tickEconomy() {
+  const s = GameState;
+  assignDealers();
+  s.alerts = s.objects
+    .filter(o => CATALOG[o.type].requiresDealer && !o.dealer)
+    .map(o => ({ obj: o, text: `${CATALOG[o.type].name} has no dealer` }));
+  for (const st of s.staff) st.tickSim();
+
+  const r = s.research;
+  if (r.active && --r.active.remaining <= 0) {
+    r.done[r.active.id] = true;
+    hooks.notify(`Research complete: ${RESEARCH[r.active.id].name}`);
+    r.active = null;
+  }
+  checkGoals(hooks.notify, hooks.win);
+}
+
+// Called once per in-game hour: pays upkeep and wages, closes the ledger hour.
+export function hourly() {
+  const s = GameState;
+  const upkeep = s.objects.reduce((n, o) => n + (CATALOG[o.type].upkeep || 0), 0);
+  const wages = s.staff.reduce((n, st) => n + wageOf(st.role), 0);
+  if (upkeep) earn(-upkeep, 'upkeep');
+  if (wages) earn(-wages, 'wages');
+  const news = rollEvents();
+  if (news) hooks.notify(news);
+  closeHour();
+  if (s.cash >= 0 || s.bankrupt) return;
+  const limit = creditLimit();
+  if (s.cash <= -limit) { s.bankrupt = true; s.tickSpeed = 0; hooks.bankrupt(); }
+  else hooks.notify(`Overdrawn: you go bankrupt at ${fmtMoney(-limit)}. Sell something or lower your bets.`, 'bad');
+}
+
+// The bank extends more credit as the casino's assets grow.
+export const creditLimit = () => 5000 + assetValue() * 0.25;
+
+export function startResearch(id) {
+  const r = GameState.research, p = RESEARCH[id];
+  if (r.done[id]) return { ok: false, reason: 'Already researched' };
+  if (r.active) return { ok: false, reason: 'Another project is running' };
+  if (GameState.reputation < p.minRep) return { ok: false, reason: `Needs ${p.minRep}★ reputation` };
+  if (GameState.cash < p.cost) return { ok: false, reason: 'Not enough cash' };
+  earn(-p.cost, 'capex');
+  r.active = { id, remaining: p.ticks };
+  return { ok: true };
+}
+
+export function dealerStatus(obj) {
+  if (!CATALOG[obj.type].requiresDealer) return null;
+  return hasDealer(obj) ? 'Staffed' : obj.dealer ? 'Dealer on the way' : 'No dealer';
+}
+
+// Rough profit per in-game hour if every seat is busy; shown in the game inspector.
+export function projectedHourly(obj) {
+  if (!isGame(obj)) return 0;
+  const d = CATALOG[obj.type];
+  const roundsPerHour = TICKS_PER_HOUR / d.playTicks;
+  return roundsPerHour * (d.capacity ?? 1) * (obj.bet ?? d.bet) * (obj.houseEdge ?? d.houseEdge);
+}

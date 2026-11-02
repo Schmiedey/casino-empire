@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casino Empire — 1962 Player Models Showcase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Limelight&display=swap" rel="stylesheet">
+<style>
+:root {
+  --walnut: #2b1810; --walnut-dk: #150b06; --walnut-lt: #452817;
+  --brass: #c9a24b; --brass-lt: #f0d78c; --brass-dk: #7a5c26;
+  --oxblood: #5c1320; --baize: #114a39; --ivory: #f3e7cf; --paper: #efe2c6; --ink: #2b1a10;
+  --money: #a6ecbd; --display: 'Limelight', Georgia, serif;
+  --text: 'Barlow Semi Condensed', sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; background: #0c0604; color: var(--ivory);
+  font: 500 15px/1.35 var(--text); -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column;
+}
+header {
+  background: linear-gradient(#3b2316, var(--walnut) 50%, var(--walnut-dk));
+  border-bottom: 2px solid var(--brass-dk); box-shadow: 0 1px 0 var(--brass), 0 8px 24px rgba(0,0,0,.6);
+  padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+h1 { margin: 0; font: 400 28px/1 var(--display); color: var(--brass-lt); text-shadow: 0 2px 4px rgba(0,0,0,.7); }
+.tagline { color: var(--brass); font-size: 13.5px; margin-top: 3px; letter-spacing: 0.5px; }
+.back-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 3px;
+  color: #2b1508; background: linear-gradient(var(--brass-lt), var(--brass));
+  font-weight: 700; text-decoration: none; box-shadow: 0 2px 6px rgba(0,0,0,.5);
+}
+.back-btn:hover { background: linear-gradient(#fff0b8, #d9b45a); }
+
+main {
+  flex: 1; display: grid; grid-template-columns: 340px 1fr 340px; gap: 20px; padding: 20px 24px;
+  max-width: 1680px; width: 100%; margin: 0 auto;
+}
+
+/* Sidebar: Roster */
+.panel {
+  background: linear-gradient(#29170e, #1a0e07); border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--brass-dk), 0 8px 24px rgba(0,0,0,.55);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.panel-head {
+  padding: 12px 16px; background: rgba(0,0,0,.35); border-bottom: 1px solid rgba(201,162,75,.2);
+  font: 400 18px var(--display); color: var(--brass-lt); display: flex; justify-content: space-between; align-items: center;
+}
+.filter-tabs { display: flex; gap: 4px; padding: 8px 10px; background: rgba(0,0,0,.2); border-bottom: 1px solid rgba(201,162,75,.15); }
+.filter-btn {
+  flex: 1; padding: 4px 6px; font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+  color: var(--brass-lt); background: rgba(43,24,16,.6); border: 1px solid rgba(201,162,75,.2); border-radius: 2px; cursor: pointer;
+}
+.filter-btn.active { background: var(--brass); color: #1c0e06; border-color: var(--brass-lt); }
+
+.roster-list { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 210px); }
+.roster-card {
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 3px;
+  background: rgba(10,4,2,.45); border: 1px solid rgba(201,162,75,.15); cursor: pointer;
+  transition: all .15s ease;
+}
+.roster-card:hover { background: rgba(201,162,75,.15); border-color: var(--brass); }
+.roster-card.active {
+  background: linear-gradient(90deg, rgba(201,162,75,.35), rgba(92,19,32,.35));
+  border-color: var(--brass-lt); box-shadow: inset 0 0 0 1px rgba(240,215,140,.4);
+}
+.rc-icon { width: 40px; height: 52px; flex: none; background: rgba(0,0,0,.35); border-radius: 2px; }
+.rc-info { flex: 1; min-width: 0; }
+.rc-name { font-weight: 700; font-size: 15px; color: var(--ivory); }
+.rc-role { font-size: 11px; text-transform: uppercase; color: var(--brass); letter-spacing: 0.5px; }
+
+/* Stage: Viewer */
+.stage {
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  position: relative; padding: 20px;
+}
+#viewport-wrap {
+  position: relative; width: 100%; flex: 1; min-height: 440px; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 65%, rgba(92,19,32,.42), rgba(10,5,4,.98) 75%);
+  border-radius: 4px; box-shadow: inset 0 0 60px rgba(0,0,0,.8); overflow: hidden;
+}
+canvas#viewport { display: block; }
+
+/* Controls toolbar */
+.stage-controls {
+  width: 100%; margin-top: 14px; background: rgba(10,4,2,.75); border: 1px solid var(--brass-dk);
+  border-radius: 4px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px;
+}
+.ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.btn-group { display: flex; border-radius: 3px; overflow: hidden; border: 1px solid var(--brass-dk); }
+.btn-group button {
+  padding: 6px 12px; font-weight: 600; font-size: 13px; color: var(--brass-lt); background: linear-gradient(#4a2b16, #29170e);
+  border: 0; border-right: 1px solid rgba(0,0,0,.5); cursor: pointer;
+}
+.btn-group button:last-child { border-right: 0; }
+.btn-group button.active { background: linear-gradient(var(--brass-lt), var(--brass)); color: #2b1508; }
+.btn-group button:hover:not(.active) { background: linear-gradient(#61391d, #3b2214); }
+
+.turntable-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%;
+}
+.turntable-btn {
+  padding: 6px 8px; border-radius: 2px; font-weight: 600; font-size: 12px;
+  color: var(--brass-lt); background: rgba(43,24,16,.6); border: 1px solid rgba(201,162,75,.25); cursor: pointer;
+  text-align: center;
+}
+.turntable-btn.active { background: var(--brass); color: #201006; border-color: var(--brass-lt); font-weight: 700; }
+.turntable-btn:hover:not(.active) { background: rgba(74,44,27,.8); }
+
+/* Dossier Sidebar */
+.dossier { padding: 18px; overflow-y: auto; color: var(--paper); }
+.dossier h2 { margin: 0 0 2px; font: 400 24px var(--display); color: var(--brass-lt); }
+.dossier .sub { color: var(--brass); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+.dossier p { margin: 0 0 14px; opacity: .85; font-size: 14px; line-height: 1.4; }
+.dossier-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.dossier-item { padding: 8px 10px; background: rgba(10,4,2,.5); border-left: 2px solid var(--brass); border-radius: 0 3px 3px 0; }
+.dossier-item small { display: block; font-size: 11px; text-transform: uppercase; color: var(--brass-lt); letter-spacing: 0.5px; }
+.dossier-item span { font-size: 13.5px; font-weight: 600; color: #fff; }
+
+@media (max-width: 1080px) {
+  main { grid-template-columns: 1fr; }
+  .roster-list { max-height: 240px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Casino Empire Player Models</h1>
+    <div class="tagline">1962 Las Vegas High-Roller, VIP & Floor Roster (37 Models)</div>
+  </div>
+  <a href="../index.html" class="back-btn">
+    <svg viewBox="0 0 16 16" width="14" height="14" style="fill:currentColor"><path d="M10 3L5 8l5 5z"/></svg>
+    Back to Casino Floor
+  </a>
+</header>
+
+<main>
+  <!-- Character Roster -->
+  <section class="panel">
+    <div class="panel-head">Character Roster (<span id="roster-count">0</span>)</div>
+    <div class="filter-tabs">
+      <button class="filter-btn active" data-filter="all">All (37)</button>
+      <button class="filter-btn" data-filter="vip">VIPs & Boss</button>
+      <button class="filter-btn" data-filter="staff">Staff</button>
+      <button class="filter-btn" data-filter="guest">Guests</button>
+    </div>
+    <div class="roster-list" id="roster"></div>
+  </section>
+
+  <!-- Interactive 3D Sprite Turntable -->
+  <section class="panel stage">
+    <div id="viewport-wrap">
+      <canvas id="viewport" width="540" height="540"></canvas>
+    </div>
+
+    <div class="stage-controls">
+      <!-- Facing controls -->
+      <div class="ctrl-row">
+        <span style="font-weight:700; color:var(--brass-lt)">Turntable Direction:</span>
+        <div class="turntable-grid" id="dir-grid"></div>
+      </div>
+
+      <!-- Animation state & Sharpness -->
+      <div class="ctrl-row">
+        <div style="display:flex; align-items:center; gap:8px">
+          <span style="font-weight:700; color:var(--brass-lt)">Animation:</span>
+          <div class="btn-group" id="anim-group">
+            <button data-anim="idle" class="active">Idle</button>
+            <button data-anim="walk">Walk (6f)</button>
+            <button data-anim="play">Play / Bet (2f)</button>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px">
+          <span style="font-weight:700; color:var(--brass-lt)">Clarity:</span>
+          <div class="btn-group" id="filter-group">
+            <button data-smooth="false" class="active" title="Razor sharp pixel precision">Sharp (Crisp)</button>
+            <button data-smooth="true" title="Bilinear interpolation">Smooth</button>
+          </div>
+        </div>
+
+        <!-- Zoom level -->
+        <div style="display:flex; align-items:center; gap:8px">
+          <span style="font-weight:700; color:var(--brass-lt)">Scale:</span>
+          <div class="btn-group" id="zoom-group">
+            <button data-zoom="1">1x</button>
+            <button data-zoom="2" class="active">2x</button>
+            <button data-zoom="3">3x</button>
+            <button data-zoom="4">4x</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dossier details -->
+  <section class="panel dossier">
+    <h2 id="d-name">Character Name</h2>
+    <div class="sub" id="d-role">Title / Archetype</div>
+    <p id="d-desc">Description</p>
+    <div class="dossier-list" id="d-details"></div>
+  </section>
+</main>
+
+<script type="module">
+const CHARACTERS = [
+  // Core VIPs & Bosses
+  {
+    id: 'boss', name: 'The Casino Boss', role: 'Player Avatar / Floor Manager', category: 'vip',
+    desc: 'The head of the house. Tailored 3-piece charcoal pinstripe suit with satin lapels, gleaming 14k brass casino crest badge, and an authentic Albert pocket watch chain looping across the waistcoat.',
+    items: [
+      { label: 'Suit & Vest', val: 'Charcoal pinstripe wool, 3-piece waistcoat with pocket chain' },
+      { label: 'Lapels & Neckwear', val: 'Satin peak lapels, silk gold tie with brass tie bar' },
+      { label: 'Hairstyle', val: 'Slick 1960s silver executive comb-over with part' },
+      { label: 'Footwear', val: 'Two-tone black & white spectator wingtip oxfords' },
+      { label: 'Floor Aura', val: 'Inspires guests (+Happiness, -Tilt) and boosts table focus' }
+    ]
+  },
+  {
+    id: 'crooner', name: 'The Crooner', role: 'Rat Pack Vegas Legend', category: 'vip',
+    desc: 'Inspired by Sinatra and Dean Martin. Glides across the casino floor in an impeccably fitted midnight-blue dinner jacket with satin shawl lapels, silk bow tie, and a folded red pocket square.',
+    items: [
+      { label: 'Jacket', val: 'Midnight navy dinner tux, black satin shawl lapels' },
+      { label: 'Shirt & Neck', val: 'Pleated white dinner shirt, black butterfly bow tie' },
+      { label: 'Accents', val: 'Folded scarlet red silk pocket square, gold wristwatch' },
+      { label: 'Hair', val: 'Sculpted 1960s pompadour wave with high sheen' },
+      { label: 'Footwear', val: 'Spit-shined two-tone spectator dress shoes' }
+    ]
+  },
+  {
+    id: 'starlet', name: 'The Starlet', role: 'Golden Age Hollywood Bombshell', category: 'vip',
+    desc: 'Marilyn-inspired screen queen. Radiant scarlet satin cocktail dress wrapped in a plush white mink fur stole, luminous triple-strand pearl necklace, and platinum blonde curls.',
+    items: [
+      { label: 'Gown', val: 'Ruby red satin cocktail dress with sweetheart bodice' },
+      { label: 'Wrap', val: 'Plush white mink fur stole draped over both shoulders' },
+      { label: 'Jewelry', val: 'Triple-strand luminous pearl necklace, pearl earrings' },
+      { label: 'Hair', val: 'Platinum blonde side-swept voluminous Hollywood waves' },
+      { label: 'Footwear', val: 'Pointed scarlet stiletto high heels with slender peg' }
+    ]
+  },
+  {
+    id: 'tycoon', name: 'Big Tex', role: 'Texas Oil Baron & High Roller', category: 'vip',
+    desc: 'Billionaire oilman in town for high-stakes baccarat. Tan western leisure suit, authentic 10-gallon Stetson hat with curled brim, braided turquoise bolo tie, giant rodeo buckle, and an unlit cigar.',
+    items: [
+      { label: 'Suit', val: 'Cream/tan western cut blazer with tailored yokes' },
+      { label: 'Hat', val: '10-gallon Stetson cowboy hat with upward curved brim' },
+      { label: 'Tie & Buckle', val: 'Braided bolo tie with turquoise stone, giant gold rodeo buckle' },
+      { label: 'Face & Cigar', val: 'Western pencil mustache, Cuban cigar clamped in teeth' },
+      { label: 'Footwear', val: 'Polished tan leather cowboy boots with Cuban heel' }
+    ]
+  },
+  {
+    id: 'card_sharp', name: 'The Ace', role: 'Master Gambler & Pit Hustler', category: 'vip',
+    desc: 'Calculating card player who knows every odds table by heart. Pinstripe vest over rolled white sleeves held with black arm garters, tilted fedora with lucky feather, and pencil mustache.',
+    items: [
+      { label: 'Vest & Shirt', val: 'Charcoal pinstripe vest, crisp white rolled sleeves' },
+      { label: 'Sleeve Garters', val: 'Black elastic armbands on upper forearms' },
+      { label: 'Hat', val: 'Tilted fedora with ribbon band and red lucky feather' },
+      { label: 'Face', val: 'Thin 1960s pencil mustache, keen focused gaze' },
+      { label: 'Footwear', val: 'Black spit-shined leather dress shoes' }
+    ]
+  },
+  {
+    id: 'socialite', name: 'The Contessa', role: 'High Society Aristocrat', category: 'vip',
+    desc: 'Emerald green backless evening gown, towering 1960s beehive updo fastened with a jeweled gold pin, black opera gloves, and vintage tortoiseshell cat-eye sunglasses.',
+    items: [
+      { label: 'Gown', val: 'Emerald green silk evening gown with flared hem' },
+      { label: 'Gloves', val: 'Long black satin opera gloves past elbows' },
+      { label: 'Hair', val: 'Towering 1960s bouffant beehive with gold hairpin' },
+      { label: 'Eyewear', val: 'Cat-eye sunglasses with flared gold temple pins' },
+      { label: 'Footwear', val: 'Emerald green pointed evening high heels' }
+    ]
+  },
+  {
+    id: 'mogul', name: 'The Mogul', role: 'International Super Whale', category: 'vip',
+    desc: 'Billionaire titan playing the VIP tables. Royal burgundy crushed-velvet smoking jacket with satin shawl lapels, dark sunglasses worn indoors, chunky solid gold watch, and gold signet ring.',
+    items: [
+      { label: 'Jacket', val: 'Royal burgundy crushed velvet with satin shawl collar' },
+      { label: 'Jewelry', val: 'Solid gold chronograph wristwatch and gold signet ring' },
+      { label: 'Eyewear', val: 'Dark Wayfarer sunglasses with gold hinge pins' },
+      { label: 'Pocket', val: 'White silk pocket square fold peeking from chest' },
+      { label: 'Footwear', val: 'Patent leather black smoking slippers' }
+    ]
+  },
+  {
+    id: 'showgirl', name: 'The Showgirl', role: 'Jubilee Cabaret Queen', category: 'vip',
+    desc: 'Star of the legendary Strip revue. Iconic towering fan of ostrich plumes on a crystal tiara, golden sequin bustier, pearl necklace, and silver dancing heels.',
+    items: [
+      { label: 'Headdress', val: 'Towering fan of 5 soft pink ostrich plumes on crystal tiara' },
+      { label: 'Costume', val: 'Gold crystal & sequin cabaret bustier leotard' },
+      { label: 'Jewelry', val: 'Pearl choker necklace and crystal drop earrings' },
+      { label: 'Footwear', val: 'Silver satin cabaret dance high heels' }
+    ]
+  },
+  {
+    id: 'magician', name: 'The Illusionist', role: 'The Great Mystico', category: 'vip',
+    desc: 'Strip headliner magician. Formal silk top hat with crimson band, satin-lined black cloak with deep scarlet interior, white bow tie, and curled handlebar mustache.',
+    items: [
+      { label: 'Hat', val: 'Tall black silk top hat with crimson ribbon band' },
+      { label: 'Cape', val: 'Black wool cloak with vibrant scarlet crimson lining' },
+      { label: 'Attire', val: 'Formal white waistcoat, white bow tie, dinner slacks' },
+      { label: 'Face', val: 'Curled 1960s handlebar mustache' }
+    ]
+  },
+  {
+    id: 'elvis', name: 'The King', role: 'Rockabilly Legend', category: 'vip',
+    desc: 'The iconic rock & roll sensation. High-collared black bolero jacket with gold accents, massive pompadour wave with sideburns, gold aviator sunglasses, and western belt buckle.',
+    items: [
+      { label: 'Jacket', val: 'High-collar black bolero performance jacket' },
+      { label: 'Eyewear', val: 'Solid gold teardrop aviator sunglasses with brow bar' },
+      { label: 'Hair', val: 'Sculpted rockabilly pompadour with signature sideburns' },
+      { label: 'Buckle', val: 'Massive gold western buckle and leather boots' }
+    ]
+  },
+  {
+    id: 'spy', name: 'The Secret Agent', role: 'Cold War Operative (Agent 007)', category: 'vip',
+    desc: 'Undercover agent tracking high-stakes international money. Charcoal double-breasted trenchcoat with wide popped lapels, dark sunglasses, and slender leather document briefcase.',
+    items: [
+      { label: 'Coat', val: 'Charcoal trenchcoat with wide popped storm lapels' },
+      { label: 'Briefcase', val: 'Slender top-grain leather agent briefcase with brass locks' },
+      { label: 'Eyewear', val: 'Matte black polarized espionage sunglasses' }
+    ]
+  },
+  {
+    id: 'madam', name: 'Madame Ruby', role: 'Casino Floor Matron', category: 'vip',
+    desc: 'Experienced high-society casino operator. Tailored burgundy velvet blazer with satin lapels, Jackie O pillbox hat with gold brooch, pearl choker, and pencil skirt.',
+    items: [
+      { label: 'Blazer & Hat', val: 'Burgundy velvet blazer, matching pillbox hat with jewel' },
+      { label: 'Jewelry', val: 'Double-strand pearl choker and gold ear clips' },
+      { label: 'Footwear', val: 'Pointed dark patent kitten heels' }
+    ]
+  },
+  {
+    id: 'dice_roller', name: 'Hot Hands Johnny', role: 'The Craps Legend', category: 'vip',
+    desc: 'Streaking craps shooter who has been rolling winning sevens all night. Rolled-up dice shirt, green felt lucky dice pouch on his leather belt, and tilted straw trilby.',
+    items: [
+      { label: 'Shirt', val: 'Crimson retro camp-collar bowling shirt with open neck' },
+      { label: 'Lucky Pouch', val: 'Green baize dice pouch attached to leather belt' },
+      { label: 'Hat', val: 'Tan straw trilby with black ribbon band' }
+    ]
+  },
+  {
+    id: 'bouncer', name: 'Big Bruno', role: 'Casino Muscle & Enforcer', category: 'vip',
+    desc: 'Imposing heavyweight security enforcer. Muscular broad-shouldered frame stretched inside a tight double-breasted charcoal suit, flat-top haircut, and dark sunglasses.',
+    items: [
+      { label: 'Build', val: 'Heavyweight broad-shouldered frame' },
+      { label: 'Suit', val: 'Double-breasted charcoal enforcement suit with tie' },
+      { label: 'Hair & Face', val: 'Military flat-top haircut, square jaw, dark shades' }
+    ]
+  },
+  {
+    id: 'waitress', name: 'Stardust Sherry', role: 'Sands Cocktail Waitress', category: 'staff',
+    desc: 'Classic Sands cocktail server. Red satin bustier with ruffled trim, cocktail pillbox fascinator with feather, and a round brass serving tray holding two vintage martinis.',
+    items: [
+      { label: 'Uniform', val: 'Red satin cocktail bustier with sweetheart trim' },
+      { label: 'Serving Tray', val: 'Round brass cocktail tray holding two stemmed martinis' },
+      { label: 'Hat', val: 'Cocktail fascinator with black quill feather' }
+    ]
+  },
+  {
+    id: 'mob_boss', name: 'Don Salvatore', role: 'The Syndicate Kingpin', category: 'vip',
+    desc: 'The undisputed underworld kingpin of the Las Vegas Strip. Impeccable midnight charcoal pinstripe double-breasted suit, crimson rose boutonnière on his satin peak lapel, white silk tie, dark fedora, smoking Cuban cigar, and gold pinky signet ring.',
+    items: [
+      { label: 'Suit & Lapels', val: 'Charcoal pinstripe double-breasted suit with black satin peak lapels' },
+      { label: 'Boutonnière', val: 'Fresh crimson red rose pinned to the left lapel' },
+      { label: 'Hat & Tie', val: 'Dark fedora with red ribbon band, crisp white silk necktie' },
+      { label: 'Cigar & Ring', val: 'Smoldering Cuban cigar with white ash, solid gold pinky signet ring' },
+      { label: 'Footwear', val: 'Two-tone black and white spectator wingtips' }
+    ]
+  },
+  {
+    id: 'jazz_sax', name: 'Cool Cat Dizzy', role: 'Vegas Jazz Legend', category: 'guest',
+    desc: 'Legendary jazz horn player between sets in the Starlight Lounge. Deep maroon velvet blazer, black turtleneck sweater, tilted Parisian beret, dark bebop sunglasses, and a brass alto saxophone resting across his chest.',
+    items: [
+      { label: 'Instrument', val: 'Polished brass alto saxophone with neck strap and flared bell' },
+      { label: 'Blazer & Top', val: 'Deep maroon velvet blazer over black ribbed turtleneck' },
+      { label: 'Beret & Shades', val: 'Tilted black wool beret and dark round bebop sunglasses' },
+      { label: 'Footwear', val: 'Black leather jazz loafers with low heel' }
+    ]
+  },
+  {
+    id: 'duster_cowboy', name: 'High Plains Drifter', role: 'Frontier Gambler', category: 'guest',
+    desc: 'A wandering frontier poker master who arrived straight from the desert trail. Full-length oiled leather duster coat flapping around his boots, weathered 10-gallon Stetson hat, crimson neck bandana, and hand-tooled leather cowboy boots.',
+    items: [
+      { label: 'Duster Coat', val: 'Full-length oiled saddle leather duster coat with split tail' },
+      { label: 'Hat & Bandana', val: 'Weathered tan 10-gallon Stetson, knotted crimson neck bandana' },
+      { label: 'Shirt & Pants', val: 'Heavy tan frontier canvas shirt, dark denim work trousers' },
+      { label: 'Footwear', val: 'Hand-tooled tan leather western cowboy boots' }
+    ]
+  },
+  {
+    id: 'heiress', name: 'Gloria von Ritz', role: 'Monaco Heiress', category: 'vip',
+    desc: 'European high-society heiress betting royal fortunes at the private baccarat salon. Pastel pink Chanel tweed suit with matching pleated skirt, dramatic wide-brim picture hat, double pearl necklace, white leather designer handbag, and pink heels.',
+    items: [
+      { label: 'Chanel Suit', val: 'Pastel pink tweed tailored jacket with matching skirt' },
+      { label: 'Picture Hat', val: 'Dramatic wide-brim saucer picture hat in matching blush pink' },
+      { label: 'Handbag & Pearls', val: 'White calfskin designer handbag on forearm, luminous pearl choker' },
+      { label: 'Footwear', val: 'Pointed blush pink kitten high heels' }
+    ]
+  },
+  {
+    id: 'champagne_hostess', name: 'Colette', role: 'VIP Lounge Hostess', category: 'staff',
+    desc: 'Exclusive high-roller suite hostess pouring vintage Dom Pérignon. Elegant midnight black cocktail gown accented with a lustrous gold silk waist sash, classic hair chignon bun pinned with a gold comb, and a chilled bottle of champagne.',
+    items: [
+      { label: 'Gown & Sash', val: 'Midnight black sweetheart cocktail dress with gold silk waist sash' },
+      { label: 'Champagne', val: 'Green glass champagne bottle with gold foil neck held on arm' },
+      { label: 'Hairstyle', val: 'Sculpted chignon bun with polished brass hairpin' },
+      { label: 'Footwear', val: 'Midnight black satin stilettos' }
+    ]
+  },
+  {
+    id: 'pit_boxman', name: 'The Floor Eye', role: 'Chief Boxman', category: 'staff',
+    desc: 'The senior floor supervisor who oversees craps dice and big money payouts. Crisp banker shirt, black waistcoat, green translucent croupier visor, black satin sleeve garters, and a long rattan dice rake stick.',
+    items: [
+      { label: 'Uniform', val: 'White dress shirt, black waistcoat, black sleeve arm garters' },
+      { label: 'Dice Stick', val: 'Long flexible rattan dice rake with curved head' },
+      { label: 'Visor', val: 'Emerald green celluloid pit visor with white headband' },
+      { label: 'Footwear', val: 'Black polished boxman oxford shoes' }
+    ]
+  },
+  {
+    id: 'matador', name: 'El Gallo', role: 'Flamenco High Roller', category: 'vip',
+    desc: 'World-famous Spanish bullfighter in town to challenge the house. Dazzling turquoise and gold traje de luces bullfighter jacket adorned with bullion epaulettes, traditional black two-peaked montera hat, crimson waist sash, and sleek dancing shoes.',
+    items: [
+      { label: 'Traje de Luces', val: 'Vibrant turquoise suit of lights jacket with bullion trim' },
+      { label: 'Epaulettes', val: 'Heavy gold bullion shoulder epaulettes' },
+      { label: 'Montera Hat', val: 'Traditional black two-horned bullfighter montera hat' },
+      { label: 'Sash & Shoes', val: 'Crimson silk waist sash and black flexible matador slippers' }
+    ]
+  },
+  {
+    id: 'adventurer', name: 'Lord Sterling', role: 'World Explorer', category: 'guest',
+    desc: 'British expedition leader fresh from the Sahara, staking exotic gems on the roulette wheel. Sand-colored four-pocket safari jacket with utility belt, classic cork pith helmet, leather binocular strap across chest, and sturdy expedition boots.',
+    items: [
+      { label: 'Safari Jacket', val: 'Sand-khaki cotton drill 4-pocket safari jacket with waist belt' },
+      { label: 'Pith Helmet', val: 'Classic colonial cork pith helmet with ventilating brim' },
+      { label: 'Field Gear', val: 'Field binoculars on leather chest strap, utility pockets' },
+      { label: 'Footwear', val: 'High-laced tan leather expedition field boots' }
+    ]
+  },
+  {
+    id: 'tourist', name: 'Lucky Lou', role: '1962 Vacationer & Sightseer', category: 'guest',
+    desc: 'Having the time of his life on the Strip. Vintage striped bowling camp shirt, green translucent gambler’s poker visor, leather rangefinder camera strapped across his shoulder, and retro loafers.',
+    items: [
+      { label: 'Shirt', val: 'Striped retro cabana camp-collar bowling shirt' },
+      { label: 'Visor', val: 'Translucent green celluloid gambler’s poker visor' },
+      { label: 'Camera', val: 'Vintage 35mm rangefinder camera with leather neck strap' },
+      { label: 'Footwear', val: 'Casual two-tone leather vacation loafers' }
+    ]
+  },
+  {
+    id: 'whale', name: 'High Roller Whale', role: 'Classic VIP Guest', category: 'vip',
+    desc: 'Gold-jacketed VIP who drops thousands at the tables. Sharp tailored jacket, dark sunglasses, gold watch, and white pocket square.',
+    items: [{ label: 'Attire', val: 'Gold lamé blazer, black dress trousers, black tie' }, { label: 'Accents', val: 'Dark sunglasses, gold watch, white pocket square' }]
+  },
+  {
+    id: 'cheater', name: 'The Card Cheat', role: 'Underworld Hustler', category: 'guest',
+    desc: 'Sneaks in to tilt table odds negative until caught by security. Dark trenchcoat with upturned collar, dark fedora pulled low, and sunglasses.',
+    items: [{ label: 'Coat', val: 'Dark trenchcoat with upturned lapels' }, { label: 'Hat & Shades', val: 'Black fedora tilted low, dark shades' }]
+  },
+  {
+    id: 'dealer', name: 'Table Dealer', role: 'Casino Staff', category: 'staff',
+    desc: 'Runs blackjack, roulette, poker, and baccarat tables. Crisp white dress shirt, black vest, bow tie, arm sleeve garters, and name badge.',
+    items: [{ label: 'Uniform', val: 'Crisp white shirt, black vest, red/black bow tie' }, { label: 'Details', val: 'Black sleeve garters, polished dress shoes' }]
+  },
+  {
+    id: 'guard', name: 'Security Guard', role: 'Casino Staff', category: 'staff',
+    desc: 'Patrols the floor, calms guest tilt, and intercepts cheaters. Double-breasted navy coat, peaked visor cap with gold shield, and brass badge.',
+    items: [{ label: 'Uniform', val: 'Navy coat with brass buttons, gold police shield' }, { label: 'Cap', val: 'Peaked service cap with gold emblem' }]
+  },
+  {
+    id: 'janitor', name: 'Floor Janitor', role: 'Casino Staff', category: 'staff',
+    desc: 'Keeps the casino pristine by cleaning trash and spills. Teal maintenance jumpsuit, work cap, and belt keyring with dangling brass keys.',
+    items: [{ label: 'Jumpsuit', val: 'Teal twill maintenance suit with chest pockets' }, { label: 'Keys', val: 'Heavy brass key ring attached to work belt' }]
+  },
+  { id: 'guest_a', name: 'Guest A', role: 'Businessman', category: 'guest', desc: 'Navy tailored suit with red silk tie, white shirt, and spectator shoes.' },
+  { id: 'guest_b', name: 'Guest B', role: 'Party Guest', category: 'guest', desc: 'Cocktail red dress, blonde bob with volume, pearl necklace, and high heels.' },
+  { id: 'guest_c', name: 'Guest C', role: 'Casual Swank', category: 'guest', desc: 'Gold knit top, brown slacks, leather belt, and black dress shoes.' },
+  { id: 'guest_d', name: 'Guest D', role: 'Evening Elegance', category: 'guest', desc: 'Teal dress, black hair bun with gold pin, pearl necklace, and heels.' },
+  { id: 'guest_e', name: 'Guest E', role: 'Silver Gentleman', category: 'guest', desc: 'Tweed grey blazer, tan trousers, white collar, and loafers.' },
+  { id: 'guest_f', name: 'Guest F', role: 'Groove Regular', category: 'guest', desc: 'Purple silk button-down, black afro, gold chain, and flared trousers.' },
+  { id: 'guest_g', name: 'Guest G', role: 'Mod Dame', category: 'guest', desc: 'Cream turtleneck, coral/red bob, navy skirt, and red heels.' },
+  { id: 'guest_h', name: 'Guest H', role: 'Waikiki Tourist', category: 'guest', desc: 'Hawaiian floral shirt, khaki chinos, leather belt, and casual shoes.' },
+];
+
+const DIRS = [
+  { id: 's', label: 'South (Front)', flip: false },
+  { id: 'se', label: 'SE (Front-Right)', flip: false },
+  { id: 'e', label: 'East (Right)', flip: false },
+  { id: 'ne', label: 'NE (Back-Right)', flip: false },
+  { id: 'n', label: 'North (Back)', flip: false },
+  { id: 'ne', label: 'NW (Back-Left)', flip: true },
+  { id: 'e', label: 'West (Left)', flip: true },
+  { id: 'se', label: 'SW (Front-Left)', flip: true },
+];
+
+let atlasData = null;
+let peopleImg = null;
+let curChar = CHARACTERS[0];
+let curDirIdx = 0;
+let curAnim = 'idle';
+let curZoom = 2;
+let isSmooth = false;
+let curFilter = 'all';
+let animTimer = 0;
+let curFrame = 0;
+
+const cvs = document.getElementById('viewport');
+const ctx = cvs.getContext('2d');
+
+async function init() {
+  document.getElementById('roster-count').textContent = CHARACTERS.length;
+  
+  // HiDPI Retina support
+  const dpr = window.devicePixelRatio || 1;
+  cvs.width = 540 * dpr;
+  cvs.height = 540 * dpr;
+  cvs.style.width = '540px';
+  cvs.style.height = '540px';
+  ctx.scale(dpr, dpr);
+  ctx.imageSmoothingEnabled = isSmooth;
+
+  // Load atlas
+  const res = await fetch('../assets/atlas.json');
+  atlasData = await res.json();
+  peopleImg = new Image();
+  peopleImg.src = '../assets/people.webp';
+  await new Promise(r => peopleImg.onload = r);
+
+  renderRoster();
+  renderDirGrid();
+  selectChar(CHARACTERS[0]);
+  requestAnimationFrame(loop);
+}
+
+function renderRoster() {
+  const list = document.getElementById('roster');
+  const filtered = CHARACTERS.filter(c => curFilter === 'all' || c.category === curFilter);
+  list.innerHTML = filtered.map(c => `
+    <div class="roster-card ${c.id === curChar.id ? 'active' : ''}" data-id="${c.id}">
+      <canvas class="rc-icon" id="icon-${c.id}" width="80" height="104"></canvas>
+      <div class="rc-info">
+        <div class="rc-name">${c.name}</div>
+        <div class="rc-role">${c.role.split('/')[0]}</div>
+      </div>
+    </div>
+  `).join('');
+
+  list.addEventListener('click', e => {
+    const card = e.target.closest('.roster-card');
+    if (!card) return;
+    const found = CHARACTERS.find(c => c.id === card.dataset.id);
+    if (found) selectChar(found);
+  });
+
+  // Render thumbnail icons immediately
+  requestAnimationFrame(() => {
+    for (const c of filtered) {
+      const ic = document.getElementById(`icon-${c.id}`);
+      if (!ic) continue;
+      const ictx = ic.getContext('2d');
+      ictx.imageSmoothingEnabled = false;
+      drawFrame(ictx, c.id, 's', 'idle0', 40, 92, 1.25, false);
+    }
+  });
+}
+
+function renderDirGrid() {
+  const g = document.getElementById('dir-grid');
+  g.innerHTML = DIRS.map((d, i) => `
+    <button class="turntable-btn ${i === curDirIdx ? 'active' : ''}" data-idx="${i}">${d.label.split(' ')[0]}</button>
+  `).join('');
+
+  g.addEventListener('click', e => {
+    const b = e.target.closest('.turntable-btn');
+    if (!b) return;
+    curDirIdx = Number(b.dataset.idx);
+    document.querySelectorAll('.turntable-btn').forEach((el, i) => el.classList.toggle('active', i === curDirIdx));
+  });
+}
+
+function selectChar(c) {
+  curChar = c;
+  document.querySelectorAll('.roster-card').forEach(el => el.classList.toggle('active', el.dataset.id === c.id));
+
+  // Update dossier
+  document.getElementById('d-name').textContent = c.name;
+  document.getElementById('d-role').textContent = c.role;
+  document.getElementById('d-desc').textContent = c.desc;
+
+  const det = document.getElementById('d-details');
+  det.innerHTML = (c.items || []).map(it => `
+    <div class="dossier-item">
+      <small>${it.label}</small>
+      <span>${it.val}</span>
+    </div>
+  `).join('');
+}
+
+// Category filter
+document.querySelector('.filter-tabs').addEventListener('click', e => {
+  const b = e.target.closest('.filter-btn');
+  if (!b) return;
+  curFilter = b.dataset.filter;
+  document.querySelectorAll('.filter-btn').forEach(el => el.classList.toggle('active', el === b));
+  renderRoster();
+});
+
+// Animation, sharpness & zoom controls
+document.getElementById('anim-group').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  curAnim = b.dataset.anim;
+  curFrame = 0;
+  animTimer = 0;
+  document.querySelectorAll('#anim-group button').forEach(el => el.classList.toggle('active', el === b));
+});
+
+document.getElementById('filter-group').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  isSmooth = b.dataset.smooth === 'true';
+  document.querySelectorAll('#filter-group button').forEach(el => el.classList.toggle('active', el === b));
+});
+
+document.getElementById('zoom-group').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  curZoom = Number(b.dataset.zoom);
+  document.querySelectorAll('#zoom-group button').forEach(el => el.classList.toggle('active', el === b));
+});
+
+function drawFrame(targetCtx, sprite, dir, frame, cx, cy, scale, flip) {
+  const key = `${sprite}_${dir}_${frame}`;
+  const f = atlasData?.people?.[key] || atlasData?.frames?.people?.[key];
+  if (!f) return;
+  const [sx, sy, sw, sh, ax, ay, s] = f;
+  const sc = scale / s;
+
+  targetCtx.save();
+  targetCtx.imageSmoothingEnabled = isSmooth;
+  targetCtx.translate(cx, cy);
+  if (flip) targetCtx.scale(-1, 1);
+  targetCtx.drawImage(peopleImg, sx, sy, sw, sh, -ax * sc, -ay * sc, sw * sc, sh * sc);
+  targetCtx.restore();
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = (now - last) / 1000;
+  last = now;
+
+  // Frame timing
+  animTimer += dt;
+  if (curAnim === 'walk') {
+    if (animTimer > 0.11) { animTimer = 0; curFrame = (curFrame + 1) % 6; }
+  } else if (curAnim === 'play') {
+    if (animTimer > 0.45) { animTimer = 0; curFrame = (curFrame + 1) % 2; }
+  } else {
+    curFrame = 0;
+  }
+
+  // Draw main viewport (540 CSS px space)
+  ctx.clearRect(0, 0, 540, 540);
+  ctx.imageSmoothingEnabled = isSmooth;
+
+  // Floor shadow
+  const shadowScale = curZoom * 1.5;
+  ctx.fillStyle = 'rgba(8, 2, 2, 0.45)';
+  ctx.beginPath();
+  ctx.ellipse(270, 420, 38 * shadowScale, 18 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // If boss, draw glowing gold circle
+  if (curChar.id === 'boss') {
+    ctx.strokeStyle = 'rgba(240, 215, 140, 0.75)';
+    ctx.lineWidth = 2 * curZoom;
+    ctx.beginPath();
+    ctx.ellipse(270, 420, 44 * shadowScale, 21 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const d = DIRS[curDirIdx];
+  const frameName = `${curAnim}${curFrame}`;
+  drawFrame(ctx, curChar.id, d.id, frameName, 270, 420, curZoom * 3, d.flip);
+
+  requestAnimationFrame(loop);
+}
+
+init();
+</script>
+</body>
+</html>

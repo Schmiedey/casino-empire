@@ -1,0 +1,278 @@
+// The object inspector, plus the office: Finance, Research, Goals and How to play on ledger paper.
+import { GameState, CATALOG, RESEARCH, TICKS_PER_HOUR, fmtMoney, isGame, betOf, edgeOf, removeObject, addPopup } from './state.js';
+import { appealOf } from './entities.js';
+import { dealerStatus, projectedHourly, startResearch } from './economy.js';
+import { resetGame } from './save.js';
+import { GOALS, netWorth, currentLicense } from './goals.js';
+import { thumb, blit } from './assets.js';
+import { sfx } from './sound.js';
+import { BOSS_ARCHETYPES } from './boss.js';
+
+const $ = id => document.getElementById(id);
+const money = fmtMoney;
+const compact = n => (Math.abs(n) >= 1000 ? (n / 1000).toFixed(Math.abs(n) >= 10000 ? 0 : 1) + 'k' : String(Math.round(n)));
+const CLOSE = '<svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" fill="none"/></svg>';
+
+// ---- inspector --------------------------------------------------------------
+let shown = null;
+
+export function refreshInspector() {
+  const o = GameState.selectedObject, el = $('inspector');
+  if (!o) { el.classList.add('hidden'); shown = null; return; }
+  if (shown !== o) { shown = o; buildInspector(o); }
+  el.classList.remove('hidden');
+  updateInspector(o);
+}
+
+function buildInspector(o) {
+  const d = CATALOG[o.type];
+  let html = `<div class="insp-head"><img src="${thumb('props', `${o.type}_${o.rot}`)}" alt="">
+    <div><b>${d.name}</b><small id="insp-sub"></small></div>
+    <button id="insp-close" class="close" aria-label="Close">${CLOSE}</button></div>
+    <div id="insp-stats"></div>`;
+  if (isGame(o)) {
+    const step = d.bet >= 100 ? 25 : 5, min = Math.max(5, Math.round(d.bet * 0.25 / step) * step), max = d.bet * 4;
+    html += `<label class="slider"><span><span>Minimum bet</span><b id="insp-bet-v"></b></span>
+      <input id="insp-bet" type="range" min="${min}" max="${max}" step="${step}" value="${betOf(o)}"></label>
+      <label class="slider"><span><span>House edge</span><b id="insp-edge-v"></b></span>
+      <input id="insp-edge" type="range" min="1" max="20" step="0.5" value="${edgeOf(o) * 100}"></label>
+      <div id="insp-hint"></div>`;
+  }
+  html += `<button id="insp-sell">Sell for ${money(d.cost * 0.5)}</button>`;
+  $('inspector').innerHTML = html;
+  $('insp-close').onclick = () => { GameState.selectedObject = null; refreshInspector(); };
+  $('insp-sell').onclick = () => {
+    addPopup(o.x + o.w / 2, o.y + o.h / 2, `+${money(removeObject(o))}`, '#a6ecbd');
+    sfx('sell');
+    refreshInspector();
+  };
+  if (isGame(o)) {
+    $('insp-bet').oninput = e => { o.bet = Number(e.target.value); updateInspector(o); };
+    $('insp-edge').oninput = e => { o.houseEdge = Number(e.target.value) / 100; updateInspector(o); };
+  }
+}
+
+function updateInspector(o) {
+  const d = CATALOG[o.type], status = dealerStatus(o);
+  $('insp-sub').textContent = status ? `${status}, ${o.users.length} of ${d.capacity ?? 1} seats busy` : d.blurb;
+  const rows = [['Guests here', o.users.length]];
+  if (isGame(o)) {
+    rows.push(['Rounds played', o.rounds], ['Lifetime profit', `<span style="color:${o.profit >= 0 ? 'var(--money)' : 'var(--loss)'}">${money(o.profit)}</span>`],
+      ['Profit an hour, if full', money(projectedHourly(o))], ['Appeal to guests', appealOf(o).toFixed(2)]);
+    $('insp-bet-v').textContent = money(betOf(o));
+    $('insp-edge-v').textContent = (edgeOf(o) * 100).toFixed(1) + '%';
+    const e = edgeOf(o);
+    $('insp-hint').textContent = e > 0.12 ? 'High edge: more profit per bet, but guests leave unhappy and your rating drops.'
+      : e < 0.04 ? 'Generous odds: guests love it and crowds grow, but profit is thin.'
+        : 'Balanced odds. Raise the edge for cash, lower it for stars and crowds.';
+  } else if (d.upkeep) {
+    rows.push(['Upkeep an hour', money(d.upkeep)]);
+    if (o.type === 'cashier_cage') rows.push(['Winners paid', o.rounds], ['Tips collected', money(o.profit)]);
+  }
+  $('insp-stats').innerHTML = rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
+}
+
+// ---- the office --------------------------------------------------------------
+let tab = null;
+const TABS = [['finance', 'Finance'], ['research', 'Research'], ['goals', 'Goals'], ['wardrobe', 'Wardrobe'], ['help', 'How to play']];
+
+export function openModal(which) { tab = which; $('modal').classList.remove('hidden'); buildModal(); }
+export function closeModal() { tab = null; $('modal').classList.add('hidden'); }
+export const isModalOpen = () => tab !== null;
+export function refreshModal() {
+  if (tab === 'finance') updateFinance();
+  else if (tab === 'research') updateResearch();
+  else if (tab === 'goals') updateGoals();
+  else if (tab === 'wardrobe') updateWardrobe();
+}
+
+function buildModal() {
+  const body = { finance: financeHTML, research: researchHTML, goals: goalsHTML, wardrobe: wardrobeHTML, help: helpHTML }[tab]();
+  $('modal-box').innerHTML = `<div class="tabs">${TABS.map(([id, label]) => `<button class="tab ${tab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`).join('')}
+    <button id="modal-close" class="close" aria-label="Close">${CLOSE}</button></div><div class="paper">${body}</div>`;
+  refreshModal();
+}
+
+function financeHTML() {
+  return `<div class="figures" id="fin-tiles"></div>
+    <p class="chart-cap">Profit each hour, last 24 hours</p>
+    <canvas id="fin-chart" width="1520" height="400"></canvas>
+    <div id="fin-kinds"></div>
+    <div class="foot"><span id="fin-foot"></span><button id="new-game" class="ghost-btn">Start over</button></div>`;
+}
+
+const KIND_LABELS = { game: 'Game winnings', payout: 'Payouts to guests', drinks: 'Drink sales', fees: 'ATM fees', tips: 'Cashier tips', security: 'Recovered from cheaters', goals: 'Goal rewards', fines: 'Fines', upkeep: 'Upkeep', wages: 'Wages' };
+
+function updateFinance() {
+  const L = GameState.ledger;
+  const hours = L.hours.slice(-23).concat({ label: 'now', ...L.cur });
+  const inc = hours.reduce((n, h) => n + h.income, 0), exp = hours.reduce((n, h) => n + h.expense, 0);
+  const kinds = {};
+  hours.forEach(h => { for (const k in h.kinds) kinds[k] = (kinds[k] || 0) + h.kinds[k]; });
+  const fig = (label, v, cls = '') => `<div><small>${label}</small><b class="${cls}">${money(v)}</b></div>`;
+  $('fin-tiles').innerHTML = fig('Cash', GameState.cash, GameState.cash < 0 ? 'down' : '')
+    + fig('Net, 24 hours', inc - exp, inc - exp >= 0 ? 'up' : 'down') + fig('Income', inc, 'up') + fig('Expenses', -exp, 'down');
+  $('fin-kinds').innerHTML = Object.keys(KIND_LABELS).map(k => {
+    const v = kinds[k] || 0;
+    return `<div><span>${KIND_LABELS[k]}</span><b class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${money(v)}</b></div>`;
+  }).join('');
+  $('fin-foot').textContent = `${GameState.stats.visits.toLocaleString('en-US')} guests served, ${GameState.stats.caught} cheaters caught, ${money(L.capex)} invested in the floor`;
+  drawChart(hours);
+}
+
+function drawChart(hours) {
+  const c = $('fin-chart'), ctx = c.getContext('2d'), W = c.width, H = c.height, padL = 92, padB = 40, padT = 12;
+  ctx.clearRect(0, 0, W, H);
+  const nets = hours.map(h => h.income - h.expense);
+  const max = Math.max(100, ...nets.map(Math.abs)), mid = padT + (H - padB - padT) / 2, half = (H - padB - padT) / 2 - 6;
+  ctx.font = '500 24px "Barlow Semi Condensed", sans-serif'; ctx.textAlign = 'right';
+  for (const f of [1, 0, -1]) {
+    const y = mid - f * half;
+    ctx.strokeStyle = f ? 'rgba(43,26,16,.2)' : 'rgba(43,26,16,.75)'; ctx.lineWidth = f ? 1 : 2;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - 8, y); ctx.stroke();
+    ctx.fillStyle = 'rgba(43,26,16,.72)';
+    ctx.fillText((f < 0 ? '-' : '') + '$' + compact(Math.abs(f) * max), padL - 12, y + 8);
+  }
+  const slot = (W - padL - 8) / 24, bw = slot * 0.68;
+  hours.forEach((h, i) => {
+    const net = nets[i], x = padL + (24 - hours.length + i) * slot + (slot - bw) / 2, bh = Math.abs(net) / max * half;
+    ctx.fillStyle = net >= 0 ? '#1c6b45' : '#a32a20';
+    ctx.globalAlpha = h.label === 'now' ? 0.5 : 1;
+    ctx.fillRect(x, net >= 0 ? mid - bh : mid, bw, Math.max(2, bh));
+    ctx.globalAlpha = 1;
+    if (i % 4 === 0 || h.label === 'now') { ctx.fillStyle = 'rgba(43,26,16,.72)'; ctx.textAlign = 'center'; ctx.fillText(h.label, x + bw / 2, H - 10); }
+  });
+  if (hours.length === 1 && !hours[0].income && !hours[0].expense) {
+    ctx.fillStyle = 'rgba(43,26,16,.6)'; ctx.textAlign = 'center'; ctx.fillText('Your first hour of trading will appear here', W / 2, mid - 20);
+  }
+}
+
+function researchHTML() {
+  return `<h2>Research</h2><p class="lede">One project at a time. Everything you finish stays unlocked for good.</p>
+    <div id="rs-active"></div>
+    <div>${Object.entries(RESEARCH).map(([id, p]) => `
+      <div class="line"><div><b>${p.name}</b><small>${p.blurb}. ${money(p.cost)}, about ${Math.round(p.ticks / TICKS_PER_HOUR)} in-game hours${p.minRep ? `, needs ${p.minRep}★` : ''}.</small></div>
+        <span id="rs-st-${id}" class="rs-status"></span>
+        <button class="ink-btn" data-research="${id}">Start</button></div>`).join('')}</div>`;
+}
+
+function updateResearch() {
+  const r = GameState.research;
+  $('rs-active').innerHTML = r.active ? (() => {
+    const p = RESEARCH[r.active.id], pct = Math.round((1 - r.active.remaining / p.ticks) * 100);
+    return `<p class="chart-cap">Researching ${p.name}, ${pct}% done</p><span class="ink-meter"><i style="width:${pct}%"></i></span>`;
+  })() : '';
+  for (const [id, p] of Object.entries(RESEARCH)) {
+    const done = r.done[id], active = r.active?.id === id, lowRep = GameState.reputation < p.minRep;
+    $('rs-st-' + id).textContent = done ? 'Finished' : active ? 'In progress' : lowRep ? `Needs ${p.minRep}★` : GameState.cash < p.cost ? 'Too expensive' : '';
+    const btn = document.querySelector(`[data-research="${id}"]`);
+    btn.disabled = done || !!r.active || lowRep || GameState.cash < p.cost;
+    btn.classList.toggle('hidden', !!done);
+  }
+}
+
+function goalsHTML() {
+  return `<h2 id="goals-head"></h2><p class="lede" id="goals-sub"></p><div id="goals-list"></div>`;
+}
+
+function updateGoals() {
+  const at = GameState.goals.index;
+  $('goals-head').textContent = currentLicense();
+  $('goals-sub').textContent = `Net worth ${money(netWorth())}. Each goal unlocks the next.`;
+  $('goals-list').innerHTML = GOALS.map((g, i) => {
+    const done = i < at, now = i === at, p = now ? g.progress() : null;
+    return `<div class="line goal-line ${now ? 'now' : done ? '' : 'todo'}">
+      <div><b>${g.name}</b><small>${g.desc}${g.license ? `. Earns the ${g.license}.` : ''}</small>
+      ${now ? `<small>${p.text}</small><span class="ink-meter"><i style="width:${Math.round(p.pct * 100)}%"></i></span>` : ''}</div>
+      ${done ? '<span class="stamp">Earned</span>' : `<span class="reward">+${money(g.reward)}</span>`}</div>`;
+  }).join('');
+}
+
+function wardrobeHTML() {
+  const cur = GameState.boss ? GameState.boss.sprite : 'boss';
+  return `<h2>The Boss's Wardrobe</h2>
+    <p class="lede">Select your personal player model for the floor. Right-click any open floor tile to walk there, or click your Boss anytime to change wardrobe.</p>
+    <div class="wardrobe-grid">${BOSS_ARCHETYPES.map(a => `
+      <div class="wardrobe-card ${cur === a.id ? 'active' : ''}">
+        <canvas id="w-cvs-${a.id}" width="96" height="120"></canvas>
+        <div class="w-info">
+          <span class="w-role">${a.role}</span>
+          <b>${a.name}</b>
+          <small>${a.blurb}</small>
+          <button class="ink-btn" style="margin-top:6px" data-wardrobe="${a.id}">${cur === a.id ? 'Selected' : 'Wear This'}</button>
+        </div>
+      </div>`).join('')}</div>`;
+}
+
+function updateWardrobe() {
+  for (const a of BOSS_ARCHETYPES) {
+    const c = $(`w-cvs-${a.id}`);
+    if (!c) continue;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = 'rgba(8,2,2,.25)';
+    ctx.beginPath(); ctx.ellipse(48, 106, 24, 12, 0, 0, Math.PI * 2); ctx.fill();
+    blit(ctx, 'people', `${a.id}_s_idle0`, 48, 106, false, 2.2);
+  }
+}
+
+function helpHTML() {
+  return `<h2>How to play</h2><p class="lede">Build a floor, keep guests happy and work through the goals until you hold the top license.</p>
+    <h3>Running the house</h3>
+    <ul><li>Tables need a dealer before guests can sit down. Hire one from the Staff chip.</li>
+    <li>Guests get thirsty and need restrooms. Bars and restrooms keep them playing.</li>
+    <li>Winners want a Cashier Cage on the way out. It makes them happier and earns tips.</li>
+    <li>Janitors clear trash, guards calm tilted guests and catch cheaters.</li>
+    <li>The evening rush is your best trade. Have enough seats ready, because guests with nowhere to sit leave unhappy.</li>
+    <li>Higher stars bring guests with deeper pockets.</li></ul>
+    <h3>Controls</h3>
+    <dl class="keys"><dt>WASD, arrows or drag</dt><dd>Move the camera</dd><dt>Scroll</dt><dd>Zoom</dd>
+    <dt>Click an object</dt><dd>Inspect it, change its bet and house edge, or sell it</dd>
+    <dt>R</dt><dd>Rotate what you are placing</dd><dt>Esc or right-click</dt><dd>Stop placing</dd>
+    <dt>Space</dt><dd>Pause</dd><dt>1, 2, 3</dt><dd>Game speed</dd><dt>M</dt><dd>Sound on or off</dd></dl>`;
+}
+
+function showFinale(html) {
+  tab = null;
+  $('modal').classList.remove('hidden');
+  $('modal-box').innerHTML = `<div class="paper finale">${html}</div>`;
+}
+
+export function showBankrupt() {
+  showFinale(`<h2>Bankrupt</h2><p>The bank has called in your credit and the doors are locked. You served ${GameState.stats.visits.toLocaleString('en-US')} guests over ${GameState.day} days.</p>
+    <button id="new-game" class="ink-btn">Open a new casino</button>`);
+}
+
+export function showWin() {
+  showFinale(`<h2>You built a Casino Empire</h2><p>You earned every license by day ${GameState.goals.wonDay}, with a net worth of ${money(netWorth())} and ${GameState.stats.visits.toLocaleString('en-US')} guests served.</p>
+    <button id="keep-playing" class="ink-btn">Keep playing</button><button id="new-game" class="ink-btn">Open a new casino</button>`);
+}
+
+export function initUI(onToast, onChange) {
+  $('modal').addEventListener('click', e => {
+    if (e.target.closest('#keep-playing')) { GameState.tickSpeed = 1; closeModal(); return onChange(); }
+    if (e.target === $('modal') && !tab) return; // the finale screens need a choice
+    if (e.target === $('modal') || e.target.closest('#modal-close')) { sfx('click'); return closeModal(); }
+    const t = e.target.closest('[data-tab]');
+    if (t) { sfx('click'); tab = t.dataset.tab; return buildModal(); }
+    if (e.target.closest('#new-game')) return resetGame();
+    const rs = e.target.closest('[data-research]');
+    if (rs) {
+      const res = startResearch(rs.dataset.research);
+      if (!res.ok) { onToast(res.reason, 'bad'); sfx('error'); } else sfx('place');
+      onChange();
+      refreshModal();
+    }
+    const wb = e.target.closest('[data-wardrobe]');
+    if (wb) {
+      const id = wb.dataset.wardrobe;
+      if (GameState.boss) GameState.boss.setSprite(id);
+      sfx('place');
+      const arch = BOSS_ARCHETYPES.find(a => a.id === id);
+      onToast(`The Boss is now wearing: ${arch?.name || id}`, 'good');
+      onChange();
+      buildModal();
+    }
+  });
+}

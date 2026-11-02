@@ -1,0 +1,48 @@
+// Autosave to localStorage (guests are not saved; they simply start arriving again).
+import { GameState, CATALOG, restoreObject } from './state.js';
+import { Staff } from './staff.js';
+import { Boss } from './boss.js';
+
+const KEY = 'casino-empire-save-v1';
+
+export function saveGame() {
+  const s = GameState;
+  const data = {
+    cash: s.cash, reputation: s.reputation, day: s.day, timeOfDay: s.timeOfDay, jackpotPool: s.jackpotPool,
+    research: s.research, ledger: s.ledger, stats: s.stats, goals: s.goals, event: s.event,
+    bossSprite: s.boss ? s.boss.sprite : 'boss',
+    objects: s.objects.map(o => ({ type: o.type, x: o.x, y: o.y, rot: o.rot, bet: o.bet, houseEdge: o.houseEdge, profit: o.profit, rounds: o.rounds })),
+    staff: s.staff.map(st => st.role),
+  };
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage unavailable */ }
+}
+
+export function hasSave() {
+  try { return !!localStorage.getItem(KEY); } catch { return false; }
+}
+
+export function loadGame() {
+  let data;
+  try { data = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { data = null; }
+  if (!data || !Array.isArray(data.objects)) return false;
+  const s = GameState;
+  Object.assign(s, { cash: data.cash, reputation: data.reputation, day: data.day, timeOfDay: data.timeOfDay, jackpotPool: data.jackpotPool || 0 });
+  if (data.research) s.research = data.research;
+  if (data.ledger) s.ledger = data.ledger;
+  if (data.stats) s.stats = data.stats;
+  if (data.goals) s.goals = data.goals;
+  if (data.event) s.event = data.event;
+  s.boss = new Boss(data.bossSprite || 'boss');
+  for (const d of data.objects) if (CATALOG[d.type]) restoreObject(d);
+  for (const role of data.staff || []) s.staff.push(new Staff(role));
+  return true;
+}
+
+export function clearSave() {
+  try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+}
+
+export function resetGame() {
+  clearSave();
+  location.reload();
+}

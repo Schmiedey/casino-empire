@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casino Empire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Limelight&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+
+<div id="ui">
+  <header id="rail">
+    <div class="rail-group">
+      <div id="date" class="plate"></div>
+      <div id="speeds" class="speeds" role="group" aria-label="Game speed">
+        <button data-speed="0" title="Pause (Space)" aria-label="Pause"><svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+        <button data-speed="1" title="Normal speed (1)" aria-label="Normal speed"><svg viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z"/></svg></button>
+        <button data-speed="2" title="Fast (2)" aria-label="Fast"><svg viewBox="0 0 16 16"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z"/></svg></button>
+        <button data-speed="4" title="Fastest (3)" aria-label="Fastest"><svg viewBox="0 0 16 16"><path d="M0 3l5 5-5 5zM5.500 3l5 5-5 5zM11 3l5 5-5 5z"/></svg></button>
+      </div>
+    </div>
+
+    <div id="marquee" title="Your bankroll">
+      <div id="cash" class="reels" aria-live="off"></div>
+    </div>
+
+    <div class="rail-group end">
+      <div id="jackpot" class="plate jackpot hidden" title="Progressive jackpot: every slot loss feeds it, and any slot win can hit it"><span>Jackpot</span><strong id="jackpot-amt"></strong></div>
+      <div id="crowd" class="plate"></div>
+      <div class="plate" title="Guests on the floor"><svg class="glyph" viewBox="0 0 16 16"><circle cx="8" cy="4.500" r="3"/><path d="M2 15c0-4 2.500-6 6-6s6 2 6 6z"/></svg><span id="guests">0</span></div>
+      <div class="plate" id="stars-wrap"><span id="stars" class="stars">★★★★★</span></div>
+      <button id="btn-sound" class="icon-btn" title="Sound effects (M)" aria-label="Sound effects"><svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z"/><path class="wave" d="M11 5.500c1.300 1.500 1.300 3.500 0 5M13 3.500c2.300 2.700 2.300 6.300 0 9" fill="none" stroke="currentColor" stroke-width="1.400"/></svg></button>
+      <button id="btn-music" class="icon-btn" title="Music" aria-label="Music"><svg viewBox="0 0 16 16"><path d="M6 12.500a2 2 0 11-1-1.700V3l8-1.500v9a2 2 0 11-1-1.700V4.200L6 5.300z"/></svg></button>
+    </div>
+  </header>
+
+  <div id="left-col">
+    <button id="goal" title="See every goal">
+      <span id="goal-license"></span>
+      <strong id="goal-name"></strong>
+      <span id="goal-text"></span>
+      <span class="meter"><span id="goal-bar"></span></span>
+    </button>
+    <div id="event" class="hidden"></div>
+    <div id="toolchip" class="hidden"></div>
+  </div>
+
+  <div id="right-col">
+    <button id="alert" class="hidden"></button>
+    <aside id="inspector" class="hidden"></aside>
+  </div>
+
+  <div id="toast" aria-live="polite"></div>
+
+  <div id="bottom">
+    <div id="flyout" class="hidden"></div>
+    <nav id="dock" aria-label="Build and manage"></nav>
+  </div>
+
+  <div id="modal" class="hidden"><div id="modal-box" role="dialog" aria-modal="true"></div></div>
+</div>
+
+<section id="title">
+  <div id="title-art"></div>
+  <div id="title-body">
+    <h1>Casino<br>Empire</h1>
+    <p>Las Vegas, 1962. You have $50,000 and an empty room off the Strip.</p>
+    <div id="title-menu" class="hidden">
+      <button id="btn-continue" class="big hidden">Continue</button>
+      <button id="btn-new" class="big">Open a new casino</button>
+      <a href="tools/models.html" class="big alt" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">View Player Models &amp; Wardrobe</a>
+    </div>
+    <div id="title-load"><span id="title-bar"></span></div>
+    <div id="title-error" class="hidden"></div>
+  </div>
+</section>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

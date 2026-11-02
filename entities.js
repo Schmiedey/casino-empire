@@ -1,0 +1,364 @@
+// Autonomous guests: spawning, the NPC state machine, trash, and the shared Mover base class.
+import { GameState, CATALOG, ENTRANCE, GRID, isGame, hasDealer, betOf, edgeOf, earn, addPopup } from './state.js';
+import { findPath, standTiles, toNodes, walkable } from './pathfinding.js';
+import { crowdNow, guestCashMult } from './events.js';
+import { sfx } from './sound.js';
+import { feedJackpot, tryJackpot, whaleArrives, whaleTick, whaleExit } from './vip.js';
+
+export const rand = (a, b) => a + Math.random() * (b - a);
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SPEED = 1.7; // tiles per second at 1x
+const USE_TICKS = { drink_bar: 3, restroom: 4, atm: 2, cashier_cage: 3 };
+const CASHOUT_MIN = 40, BIG_WIN = 500; // winnings that send a guest to the cage / upset them if there is none
+export const capacityOf = o => CATALOG[o.type].capacity ?? 1;
+let nextId = 1;
+
+// ---- seating ---------------------------------------------------------------
+export function dealerTile(obj) { // back-most stand tile, reserved for the dealer
+  const t = standTiles(obj).sort((a, b) => a.x + a.y - (b.x + b.y));
+  return t[0] || null;
+}
+
+function seatTiles(obj) {
+  const t = standTiles(obj);
+  if (!CATALOG[obj.type].requiresDealer) return t;
+  const d = dealerTile(obj);
+  return t.filter(s => !(d && s.x === d.x && s.y === d.y));
+}
+
+function freeSeats(obj, self) {
+  const taken = new Set(obj.users.filter(u => u !== self && u.seat).map(u => u.seat.x + ',' + u.seat.y));
+  return seatTiles(obj).filter(s => !taken.has(s.x + ',' + s.y));
+}
+
+function isOpen(obj, self) {
+  const def = CATALOG[obj.type];
+  if (def.requiresDealer && !hasDealer(obj)) return false;
+  return obj.users.filter(u => u !== self).length < capacityOf(obj) && freeSeats(obj, self).length > 0;
+}
+
+export function appealOf(obj) {
+  let a = 1;
+  for (const o of GameState.objects) {
+    const d = CATALOG[o.type];
+    if (!d.appeal) continue;
+    const dist = Math.hypot(o.x + o.w / 2 - obj.x - obj.w / 2, o.y + o.h / 2 - obj.y - obj.h / 2);
+    if (dist < 6) a += d.appeal * 0.12 * (1 - dist / 6);
+  }
+  if (obj.houseEdge != null) a *= clamp(1 + (0.08 - obj.houseEdge) * 4, 0.5, 1.5); // fair games draw crowds
+  return a;
+}
+
+export function spawnTrash(x, y) {
+  const t = GameState.trash, tx = Math.floor(x), ty = Math.floor(y);
+  if (t.length >= 40 || tx < 0 || ty < 0 || tx >= GRID || ty >= GRID) return;
+  if (t.some(s => s.x === tx && s.y === ty)) return;
+  t.push({ x: tx, y: ty, kind: Math.random() < 0.5 ? 'cup' : 'spill', claimed: false });
+}
+
+// ---- movement base ---------------------------------------------------------
+export class Mover {
+  constructor(x, y) {
+    Object.assign(this, { x, y, path: [], moving: false, walkPhase: Math.random() * 6, thoughtBubble: null, fx: 1, fy: 0, busy: false });
+  }
+  get tx() { return Math.floor(this.x); }
+  get ty() { return Math.floor(this.y); }
+  say(text, tone = 'neutral', secs = 2.4) { this.thoughtBubble = { text, tone, timer: secs }; }
+  faceToward(x, y) {
+    const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy) || 1;
+    this.fx = Math.round(dx / d); this.fy = Math.round(dy / d);
+    if (!this.fx && !this.fy) this.fy = 1;
+  }
+  onArrive() {}
+  onBlocked() {}
+
+  update(dt, speed) {
+    const b = this.thoughtBubble;
+    if (b && (b.timer -= dt) <= 0) this.thoughtBubble = null;
+    this.moving = false;
+    if (!speed || !this.path.length) return;
+    let step = SPEED * dt * Math.min(speed, 4);
+    while (step > 0 && this.path.length) {
+      const n = this.path[0];
+      if (!n.raw && !walkable(Math.floor(n.cx), Math.floor(n.cy))) return this.onBlocked();
+      const dx = n.cx - this.x, dy = n.cy - this.y, d = Math.hypot(dx, dy);
+      if (d > 0.001) this.faceToward(n.cx, n.cy);
+      if (d <= step) { this.x = n.cx; this.y = n.cy; step -= d; this.path.shift(); }
+      else { this.x += dx / d * step; this.y += dy / d * step; step = 0; }
+      this.moving = true;
+    }
+    this.walkPhase += dt * Math.min(speed, 4) * 9;
+    if (!this.path.length) this.onArrive();
+  }
+}
+
+export const GUEST_SPRITES = [
+  'guest_a', 'guest_b', 'guest_c', 'guest_d', 'guest_e', 'guest_f', 'guest_g', 'guest_h',
+  'tourist', 'card_sharp', 'socialite', 'dice_roller', 'waitress', 'spy', 'madam',
+  'jazz_sax', 'duster_cowboy', 'champagne_hostess', 'pit_boxman', 'adventurer',
+];
+
+export const VIP_SPRITES = [
+  'whale', 'mogul', 'crooner', 'starlet', 'tycoon', 'showgirl', 'magician', 'elvis', 'bouncer',
+  'mob_boss', 'heiress', 'matador',
+];
+
+// ---- guest -----------------------------------------------------------------
+export class Guest extends Mover {
+  constructor({ whale = false, cheater = false } = {}) {
+    super(0.15, ENTRANCE.y + 0.5);
+    this.id = nextId++;
+    this.kind = 'guest';
+    this.whale = whale; this.cheater = cheater; this.stolen = 0;
+    const wealth = cheater ? 1 : 0.6 + 0.2 * GameState.reputation; // a better name draws deeper pockets
+    this.cash = (whale ? rand(4000, 9000) : cheater ? rand(800, 2500) : 100 + Math.random() ** 2 * 2400) * wealth * guestCashMult();
+    this.initialCash = this.cash;
+    this.cashedOut = false;
+    Object.assign(this, {
+      thirst: rand(0, 40), bladder: rand(0, 40), happiness: rand(55, 75), tilt: 0, calm: 0,
+      riskTolerance: rand(0.2, 0.8), stay: Math.round(rand(70, 170)), patience: 14,
+      state: 'ENTERING', intent: null, target: null, seat: null, using: false, timer: 0,
+      atmUsed: false, exiting: false, dead: false, cooldown: { drink_bar: 0, restroom: 0 },
+    });
+    const pickSprite = () => {
+      if (cheater) return 'cheater';
+      if (whale) return VIP_SPRITES[Math.floor(Math.random() * VIP_SPRITES.length)];
+      if (this.cash >= 1600 && Math.random() < 0.35) return VIP_SPRITES[Math.floor(Math.random() * VIP_SPRITES.length)];
+      return GUEST_SPRITES[Math.floor(Math.random() * GUEST_SPRITES.length)];
+    };
+    this.sprite = pickSprite();
+  }
+
+  // -- targeting
+  release() {
+    if (this.target) {
+      const i = this.target.users.indexOf(this);
+      if (i >= 0) this.target.users.splice(i, 1);
+    }
+    this.target = null; this.seat = null;
+  }
+
+  goTo(obj, intent) {
+    const seats = freeSeats(obj, this);
+    if (!seats.length) return false;
+    const path = findPath(this.tx, this.ty, seats);
+    if (!path) return false;
+    const seat = path.length ? path[path.length - 1] : { x: this.tx, y: this.ty };
+    this.release();
+    this.busy = false;
+    Object.assign(this, { target: obj, seat, intent, using: false, state: intent === 'game' ? 'WALKING' : 'SEEKING_AMENITY' });
+    obj.users.push(this);
+    this.path = toNodes(path);
+    if (!path.length) this.onArrive();
+    return true;
+  }
+
+  decide() {
+    this.release();
+    this.busy = false;
+    Object.assign(this, { state: 'ENTERING', intent: null, path: [], using: false, patience: 14 });
+  }
+
+  chooseGame(exclude) {
+    const cands = GameState.objects.filter(o => isGame(o) && o !== exclude && betOf(o) <= this.cash && isOpen(o, this));
+    const weight = o => {
+      const bet = betOf(o);
+      let w = appealOf(o) / (1 + Math.hypot(o.x + o.w / 2 - this.x, o.y + o.h / 2 - this.y) / 10);
+      if (this.cash < bet * 4) w *= 0.4;
+      w *= 1 + this.riskTolerance * bet / 100;
+      if (this.whale && bet >= 100) w *= 3;
+      if (this.leader && this.leader.target === o) w *= 5; // entourage sticks with the whale
+      return w;
+    };
+    while (cands.length) {
+      const ws = cands.map(weight);
+      let r = Math.random() * ws.reduce((a, b) => a + b, 0), i = 0;
+      while (i < ws.length - 1 && (r -= ws[i]) > 0) i++;
+      const [pick] = cands.splice(i, 1);
+      if (this.goTo(pick, 'game')) return true;
+    }
+    return false;
+  }
+
+  // Winners stop at the cage on their way out; one attempt per visit.
+  tryCashOut() {
+    const won = this.cash - this.initialCash;
+    if (this.cashedOut || this.cheater || won < CASHOUT_MIN) return false;
+    this.cashedOut = true;
+    if (this.goToNearest('cashier_cage')) { this.say('Cashing out', 'good'); return true; }
+    if (won >= BIG_WIN) { this.say('No cashier?', 'bad', 3); this.happiness -= 12; }
+    return false;
+  }
+
+  startLeaving() {
+    if (this.tryCashOut()) return;
+    this.release();
+    this.busy = false;
+    Object.assign(this, { intent: 'leave', state: 'LEAVING', using: false, exiting: false });
+    const path = findPath(this.tx, this.ty, [ENTRANCE]);
+    if (!path) return this.finish();
+    this.path = toNodes(path);
+    if (!path.length) this.onArrive();
+  }
+
+  finish() {
+    this.dead = true;
+    if (this.whale) whaleExit(this);
+    const s = GameState;
+    s.reputation = clamp(s.reputation + (clamp((this.happiness + 15) / 20, 0, 5) - s.reputation) * 0.025, 0, 5);
+    s.stats.visits++;
+  }
+
+  // -- movement callbacks
+  onArrive() {
+    if (this.intent === 'game' || this.intent === 'amenity') this.faceToward(this.target.x + this.target.w / 2, this.target.y + this.target.h / 2);
+    if (this.intent === 'game') { this.state = 'GAMBLING'; this.timer = 0; this.busy = true; }
+    else if (this.intent === 'amenity') { this.using = true; this.timer = USE_TICKS[this.target.type] || 3; }
+    else if (this.intent === 'leave') {
+      if (this.exiting) this.finish();
+      else { this.exiting = true; this.path = [{ cx: -0.7, cy: ENTRANCE.y + 0.5, raw: true }]; }
+    }
+  }
+
+  onBlocked() {
+    if (this.intent === 'leave') this.startLeaving();
+    else if (!(this.target && this.goTo(this.target, this.intent))) this.decide();
+  }
+
+  // -- simulation tick (500ms at 1x)
+  tickSim() {
+    const g = GameState;
+    this.thirst = Math.min(100, this.thirst + 1.1);
+    this.bladder = Math.min(100, this.bladder + 0.8);
+    if (this.thirst > 75) this.happiness -= 0.35;
+    if (this.bladder > 80) this.happiness -= 0.35;
+    this.happiness = clamp(this.happiness - Math.min(10, g.trash.length) * 0.03, 0, 100);
+    if (this.calm > 0) { this.calm--; this.tilt = Math.max(0, this.tilt - 1.5); }
+    for (const k in this.cooldown) if (this.cooldown[k] > 0) this.cooldown[k]--;
+    if (this.thirst > 70 && this.state !== 'LEAVING' && Math.random() < 0.03) spawnTrash(this.x, this.y);
+    if (this.state === 'LEAVING') return;
+    this.stay--;
+    if (this.whale && this.state === 'GAMBLING') whaleTick(this);
+
+    const t = this.target;
+    if (t && (!g.objects.includes(t) || (this.intent === 'game' && CATALOG[t.type].requiresDealer && !hasDealer(t)))) this.decide();
+
+    if (this.state === 'ENTERING') {
+      if (this.stay <= 0 || !g.objects.some(isGame)) return this.startLeaving();
+      if (this.chooseGame()) return;
+      const minBet = Math.min(...g.objects.filter(isGame).map(betOf));
+      if (this.cash < minBet) return this.handleBroke();
+      if (--this.patience <= 0) { this.happiness -= 8; this.startLeaving(); }
+    } else if (this.state === 'GAMBLING') {
+      const need = this.needAmenity();
+      if (need && this.startAmenity(need)) return;
+      if (++this.timer >= CATALOG[this.target.type].playTicks) { this.timer = 0; this.resolveBet(); }
+    } else if (this.state === 'SEEKING_AMENITY' && this.using && --this.timer <= 0) this.finishAmenity();
+  }
+
+  needAmenity() {
+    if (this.thirst > 75 && this.cooldown.drink_bar <= 0) return 'drink_bar';
+    if (this.bladder > 80 && this.cooldown.restroom <= 0) return 'restroom';
+    return null;
+  }
+
+  startAmenity(type) {
+    if (Math.random() < 0.4) this.say(type === 'drink_bar' ? 'Thirsty' : 'Restroom');
+    if (type === 'drink_bar' && this.cash < CATALOG.drink_bar.price) { this.cooldown[type] = 30; return false; }
+    if (this.goToNearest(type)) return true;
+    this.cooldown[type] = 20;
+    return false;
+  }
+
+  goToNearest(type) {
+    const objs = GameState.objects.filter(o => o.type === type && isOpen(o, this))
+      .sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y));
+    return objs.some(o => this.goTo(o, 'amenity'));
+  }
+
+  handleBroke() {
+    if (!this.atmUsed && this.goToNearest('atm')) return;
+    this.say("I'm broke", 'bad', 3);
+    this.happiness -= 15;
+    this.startLeaving();
+  }
+
+  finishAmenity() {
+    const type = this.target.type, d = CATALOG[type];
+    if (type === 'drink_bar') {
+      if (this.cash >= d.price) { this.cash -= d.price; earn(d.price, 'drinks'); addPopup(this.x, this.y, `+$${d.price}`, '#a6ecbd'); sfx('glass'); }
+      this.thirst = 0;
+      this.happiness = Math.min(100, this.happiness + 6);
+      this.riskTolerance = Math.min(1, this.riskTolerance + 0.05);
+      if (Math.random() < 0.2) spawnTrash(this.x, this.y);
+    } else if (type === 'restroom') {
+      this.bladder = 0;
+      this.happiness = Math.min(100, this.happiness + 3);
+    } else if (type === 'atm') {
+      this.cash += d.refill; this.initialCash += d.refill; this.atmUsed = true;
+      earn(d.fee, 'fees'); addPopup(this.x, this.y, `+$${d.fee}`, '#a6ecbd');
+    } else if (type === 'cashier_cage') {
+      const tip = Math.round((this.cash - this.initialCash) * d.tipRate);
+      this.cash -= tip; earn(tip, 'tips'); addPopup(this.x, this.y, `+$${tip}`, '#a6ecbd');
+      this.target.profit += tip; this.target.rounds++;
+      this.happiness = Math.min(100, this.happiness + d.happiness);
+      this.say('Paid out', 'good');
+      sfx('cash');
+      return this.startLeaving();
+    }
+    this.decide();
+  }
+
+  resolveBet() {
+    const obj = this.target, bet = Math.min(betOf(obj) * (this.vipRaise ? 2 : 1), this.cash);
+    const edge = this.cheater ? -0.15 : edgeOf(obj);
+    obj.rounds++;
+    if (Math.random() < 0.5 - edge / 2) {
+      this.cash += bet; earn(-bet, 'payout'); obj.profit -= bet;
+      this.happiness = Math.min(100, this.happiness + 10);
+      this.tilt = Math.max(0, this.tilt - 8);
+      if (this.cheater) this.stolen += bet;
+      if (!tryJackpot(this, obj, bet)) {
+        if (bet >= 100 || Math.random() < 0.3) this.say('Win!', 'good');
+        sfx(bet >= 100 ? 'win' : 'chip');
+      }
+      addPopup(this.x, this.y, `-$${bet}`, '#ff9d8c');
+    } else {
+      this.cash -= bet; earn(bet, 'game'); obj.profit += bet; feedJackpot(obj, bet);
+      this.happiness -= 1.5;
+      this.tilt += this.calm > 0 ? 2 : 5;
+      sfx(CATALOG[obj.type].requiresDealer ? 'chip' : 'slot');
+      addPopup(this.x, this.y, `+$${bet}`, '#a6ecbd');
+    }
+    this.happiness = clamp(this.happiness + (0.08 - edgeOf(obj)) * 15, 0, 100);
+
+    if (this.tilt > 90) { this.say('Tilted', 'bad'); this.happiness -= 10; return this.startLeaving(); }
+    if (this.happiness < 8 || this.stay <= 0) return this.startLeaving();
+    if (this.cash < betOf(obj)) return this.handleBroke();
+    if (Math.random() < 0.1) this.chooseGame(obj);
+  }
+}
+
+// ---- spawning & per-frame update --------------------------------------------
+export function tickGuests() {
+  const g = GameState;
+  const open = g.objects.filter(o => isGame(o) && (!CATALOG[o.type].requiresDealer || hasDealer(o)));
+  const seats = open.reduce((n, o) => n + capacityOf(o), 0);
+  const crowd = crowdNow();
+  const cap = Math.min(80, Math.ceil(seats * 1.5 * Math.min(crowd, 1.4)) + 1); // the floor empties overnight and overflows at rush hour
+  let rate = (0.2 + 0.08 * g.reputation) * (g.research.done.marketing ? 1.25 : 1) * crowd;
+  rate *= clamp(open.length ? open.reduce((s, o) => s + appealOf(o), 0) / open.length : 1, 0.5, 1.4);
+  if (seats > 0 && g.guests.length < cap && Math.random() < rate) {
+    const whale = g.reputation >= 3 && open.some(o => betOf(o) >= 500) && Math.random() < 0.04 * g.reputation;
+    const guest = new Guest({ whale, cheater: !whale && Math.random() < 0.04 });
+    g.guests.push(guest);
+    if (whale) g.guests.push(...whaleArrives(guest, () => new Guest({})));
+  }
+  for (const guest of g.guests) guest.tickSim();
+  g.guests = g.guests.filter(x => !x.dead);
+  g.reputation = clamp(g.reputation - Math.min(10, g.trash.length) * 0.0004, 0, 5);
+}
+
+export function updateGuests(dt, speed) {
+  for (const guest of GameState.guests) guest.update(dt, speed);
+}
