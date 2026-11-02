@@ -8,6 +8,7 @@ const KEY = 'casino-empire-save-v1';
 export function saveGame() {
   const s = GameState;
   const data = {
+    version: 2, // bump when a change to state.js would make older saves unsafe to load
     cash: s.cash, reputation: s.reputation, day: s.day, timeOfDay: s.timeOfDay, jackpotPool: s.jackpotPool,
     research: s.research, ledger: s.ledger, stats: s.stats, goals: s.goals, event: s.event,
     bossSprite: s.boss ? s.boss.sprite : 'boss',
@@ -25,6 +26,8 @@ export function loadGame() {
   let data;
   try { data = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { data = null; }
   if (!data || !Array.isArray(data.objects)) return false;
+  // A corrupt or hand-edited save would poison the whole simulation with NaN, so refuse it instead.
+  if (![data.cash, data.reputation, data.day, data.timeOfDay].every(Number.isFinite)) return false;
   const s = GameState;
   Object.assign(s, { cash: data.cash, reputation: data.reputation, day: data.day, timeOfDay: data.timeOfDay, jackpotPool: data.jackpotPool || 0 });
   if (data.research) s.research = data.research;
