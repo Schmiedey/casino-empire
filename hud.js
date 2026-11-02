@@ -175,7 +175,17 @@ function updateAlert() {
   }
 }
 
+// New players start in an empty room, so point them at the first thing to do until a game is placed.
+function updateHint() {
+  const s = GameState, hint = $('hint');
+  const text = !s.objects.length ? 'Open Games below, pick a Slot Machine, then click the floor to place it.'
+    : !s.objects.some(o => CATALOG[o.type].bet) ? 'Place a game so guests have something to play.' : '';
+  hint.textContent = text;
+  hint.classList.toggle('hidden', !text || s.goals.index > 0);
+}
+
 function updateGoalPanel() {
+  updateHint();
   const goal = currentGoal();
   $('goal-license').textContent = currentLicense();
   if (!goal) {
