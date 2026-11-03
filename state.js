@@ -38,6 +38,9 @@ export const RESEARCH = {
   staff_training: { name: 'Staff Training', cost: 8000, ticks: 200, minRep: 0, blurb: 'Wages cost 15% less' },
   diamond_slots: { name: 'Diamond Slots', cost: 6000, ticks: 160, minRep: 2.5, blurb: 'Unlocks the $100-bet Diamond Slot' },
   high_roller_poker: { name: 'High Roller Poker', cost: 15000, ticks: 360, minRep: 3, blurb: 'Unlocks $500-bet poker tables' },
+  plush_carpet: { name: 'Plush Carpet', cost: 12000, ticks: 240, minRep: 2.5, blurb: '+10% appeal on every game' },
+  neon_sign: { name: 'Neon Marquee', cost: 18000, ticks: 300, minRep: 3, blurb: '+25% guest arrivals' },
+  valet: { name: 'Valet Parking', cost: 25000, ticks: 400, minRep: 3.5, blurb: 'Guests arrive with 15% more cash' },
   vip_baccarat: { name: 'VIP Baccarat', cost: 30000, ticks: 600, minRep: 3.5, blurb: 'Unlocks $1000-bet baccarat; whales visit' },
 };
 
@@ -90,6 +93,7 @@ export const GameState = {
   ledger: { cur: newHour(), hours: [], capex: 0 },
   research: { done: {}, active: null }, // active: { id, remaining }
   goals: { index: 0, wonDay: null }, // index: next goal in GOALS (goals.js)
+  promo: null, // running promotion: { id, hoursLeft } (upgrades.js)
   event: null, // running timed event: { id, hoursLeft }
   stats: { visits: 0, caught: 0 },
   tick: 0,
@@ -160,7 +164,7 @@ export function placeObject(id, ax, ay, rot) {
 export function restoreObject(d) {
   const obj = build(d.type, d.x, d.y, d.rot);
   if (d.bet != null && obj.bet != null) { obj.bet = d.bet; obj.houseEdge = d.houseEdge; }
-  obj.profit = d.profit || 0; obj.rounds = d.rounds || 0;
+  obj.profit = d.profit || 0; obj.rounds = d.rounds || 0; obj.level = d.level || 0;
   return obj;
 }
 
@@ -182,6 +186,7 @@ export function earn(amount, kind = 'game') {
   const h = s.ledger.cur;
   if (amount >= 0) h.income += amount; else h.expense -= amount;
   h.kinds[kind] = (h.kinds[kind] || 0) + amount;
+  if (kind === 'game' && amount > 0) s.stats.revenue = (s.stats.revenue || 0) + amount;
 }
 
 export function closeHour() {

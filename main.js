@@ -81,21 +81,43 @@ function click(button) {
 }
 
 // ---- input -----------------------------------------------------------------
+// Touch: one finger pans or taps, two fingers pinch to zoom and drag together.
+const fingers = new Map();
+const pinchState = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; };
+let pinch = null;
 canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) { pinch = pinchState(); ptr.moved = true; } // a second finger cancels the tap
+  }
   Object.assign(ptr, { down: true, button: e.button, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, x: e.clientX, y: e.clientY, inside: true });
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && fingers.size === 2) {
+      const now = pinchState();
+      zoomAt(now.cx, now.cy, now.d / pinch.d);
+      camera.x += now.cx - pinch.cx; camera.y += now.cy - pinch.cy;
+      pinch = now; ptr.moved = true; ptr.lx = e.clientX; ptr.ly = e.clientY;
+      return;
+    }
+  }
   ptr.x = e.clientX; ptr.y = e.clientY; ptr.inside = true;
   if (!ptr.down) return;
   if (!ptr.moved && Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy) > 5) ptr.moved = true;
   if (ptr.moved) { camera.x += e.clientX - ptr.lx; camera.y += e.clientY - ptr.ly; }
   ptr.lx = e.clientX; ptr.ly = e.clientY;
 });
-canvas.addEventListener('pointerup', () => {
+const endTouch = e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; };
+canvas.addEventListener('pointerup', e => {
+  endTouch(e);
   if (ptr.down && !ptr.moved) click(ptr.button);
   ptr.down = false;
 });
+canvas.addEventListener('pointercancel', e => { endTouch(e); ptr.down = false; });
+document.getElementById('rotate-btn').addEventListener('click', () => { GameState.rotation = (GameState.rotation + 1) % 4; });
 canvas.addEventListener('pointerleave', () => { if (!ptr.down) ptr.inside = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('wheel', e => {

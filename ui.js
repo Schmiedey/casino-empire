@@ -1,5 +1,5 @@
 // The object inspector, plus the office: Finance, Research, Goals and How to play on ledger paper.
-import { GameState, CATALOG, RESEARCH, TICKS_PER_HOUR, fmtMoney, isGame, betOf, edgeOf, removeObject, addPopup } from './state.js';
+import { GameState, CATALOG, RESEARCH, TICKS_PER_HOUR, diff, fmtMoney, isGame, betOf, edgeOf, removeObject, addPopup } from './state.js';
 import { appealOf } from './entities.js';
 import { dealerStatus, projectedHourly, startResearch } from './economy.js';
 import { resetGame, exportSave, importSave } from './save.js';
@@ -7,6 +7,8 @@ import { GOALS, netWorth, currentLicense } from './goals.js';
 import { thumb, blit } from './assets.js';
 import { sfx, audioState, setVolume } from './sound.js';
 import { BOSS_ARCHETYPES } from './boss.js';
+import { PROMOS, buyPromo, canRenovate, renovate, renovateCost, RENOVATE_MAX } from './upgrades.js';
+import { statsHTML, shareText } from './finale.js';
 
 const $ = id => document.getElementById(id);
 const money = fmtMoney;
@@ -38,6 +40,7 @@ function buildInspector(o) {
       <input id="insp-edge" type="range" min="1" max="20" step="0.5" value="${edgeOf(o) * 100}"></label>
       <div id="insp-hint"></div>`;
   }
+  if (isGame(o)) html += '<button id="insp-reno"></button>';
   html += `<button id="insp-sell">Sell for ${money(d.cost * 0.5)}</button>`;
   $('inspector').innerHTML = html;
   $('insp-close').onclick = () => { GameState.selectedObject = null; refreshInspector(); };
@@ -47,6 +50,11 @@ function buildInspector(o) {
     refreshInspector();
   };
   if (isGame(o)) {
+    $('insp-reno').onclick = () => {
+      const r = renovate(o);
+      if (r.ok) { addPopup(o.x + o.w / 2, o.y + o.h / 2, `-${money(r.cost)}`, '#ff9d8c'); sfx('place'); } else { onToastRef(r.reason, 'bad'); sfx('error'); }
+      updateInspector(o);
+    };
     $('insp-bet').oninput = e => { o.bet = Number(e.target.value); updateInspector(o); };
     $('insp-edge').oninput = e => { o.houseEdge = Number(e.target.value) / 100; updateInspector(o); };
   }
@@ -59,6 +67,10 @@ function updateInspector(o) {
   if (isGame(o)) {
     rows.push(['Rounds played', o.rounds], ['Lifetime profit', `<span style="color:${o.profit >= 0 ? 'var(--money)' : 'var(--loss)'}">${money(o.profit)}</span>`],
       ['Profit an hour, if full', money(projectedHourly(o))], ['Appeal to guests', appealOf(o).toFixed(2)]);
+    rows.push(['Renovation', `${o.level || 0} of ${RENOVATE_MAX}`]);
+    const reno = $('insp-reno'), can = canRenovate(o);
+    reno.classList.toggle('hidden', !can);
+    if (can) reno.textContent = `Renovate for ${money(renovateCost(o))}: +10% appeal`;
     $('insp-bet-v').textContent = money(betOf(o));
     $('insp-edge-v').textContent = (edgeOf(o) * 100).toFixed(1) + '%';
     const e = edgeOf(o);
@@ -207,11 +219,18 @@ function researchHTML() {
     <div>${Object.entries(RESEARCH).map(([id, p]) => `
       <div class="line"><div><b>${p.name}</b><small>${p.blurb}. ${money(p.cost)}, about ${Math.round(p.ticks / TICKS_PER_HOUR)} in-game hours${p.minRep ? `, needs ${p.minRep}★` : ''}.</small></div>
         <span id="rs-st-${id}" class="rs-status"></span>
-        <button class="ink-btn" data-research="${id}">Start</button></div>`).join('')}</div>`;
+        <button class="ink-btn" data-research="${id}">Start</button></div>`).join('')}</div>
+    <h2 class="sub">Promotions</h2><p class="lede">Pay for a burst of guests. One runs at a time, and you can buy again when it ends.</p>
+    <p id="promo-active" class="chart-cap"></p>
+    <div>${Object.entries(PROMOS).map(([id, p]) => `
+      <div class="line"><div><b>${p.name}</b><small>${p.blurb}.</small></div>
+        <button class="ink-btn" data-promo="${id}">${money(p.cost * diff().costs)}</button></div>`).join('')}</div>`;
 }
 
 function updateResearch() {
-  const r = GameState.research;
+  const r = GameState.research, pr = GameState.promo;
+  $('promo-active').textContent = pr ? `${PROMOS[pr.id].name} running, ${pr.hoursLeft} hours left` : '';
+  for (const [id, p] of Object.entries(PROMOS)) document.querySelector(`[data-promo="${id}"]`).disabled = !!pr || GameState.cash < p.cost * diff().costs;
   $('rs-active').innerHTML = r.active ? (() => {
     const p = RESEARCH[r.active.id], pct = Math.round((1 - r.active.remaining / p.ticks) * 100);
     return `<p class="chart-cap">Researching ${p.name}, ${pct}% done</p><span class="ink-meter"><i style="width:${pct}%"></i></span>`;
@@ -294,16 +313,18 @@ function showFinale(html) {
 }
 
 export function showBankrupt() {
-  showFinale(`<h2>Bankrupt</h2><p>The bank has called in your credit and the doors are locked. You served ${GameState.stats.visits.toLocaleString('en-US')} guests over ${GameState.day} days.</p>
-    <button id="new-game" class="ink-btn">Open a new casino</button>`);
+  showFinale(`<h2>Bankrupt</h2><p>The bank has called in your credit and the doors are locked. Here is how the run went.</p>${statsHTML()}
+    <button id="new-game" class="ink-btn">Open a new casino</button><button class="ink-btn" data-share="lost">Copy results</button>`);
 }
 
 export function showWin() {
-  showFinale(`<h2>You built a Casino Empire</h2><p>You earned the Casino Empire license on day ${GameState.goals.wonDay}, with a net worth of ${money(netWorth())} and ${GameState.stats.visits.toLocaleString('en-US')} guests served.</p>
-    <button id="keep-playing" class="ink-btn">Keep playing</button><button id="new-game" class="ink-btn">Open a new casino</button>`);
+  showFinale(`<h2>You built a Casino Empire</h2><p>You earned the Casino Empire license on day ${GameState.goals.wonDay}. The game carries on if you want it to.</p>${statsHTML()}
+    <button id="keep-playing" class="ink-btn">Keep playing</button><button id="new-game" class="ink-btn">Open a new casino</button><button class="ink-btn" data-share="won">Copy results</button>`);
 }
 
+let onToastRef = () => {};
 export function initUI(onToast, onChange) {
+  onToastRef = onToast;
   $('modal').addEventListener('input', e => {
     const v = e.target.closest('[data-vol]');
     if (v) setVolume(v.dataset.vol, v.value / 100);
@@ -324,6 +345,15 @@ export function initUI(onToast, onChange) {
       onChange();
       refreshModal();
     }
+    const pb = e.target.closest('[data-promo]');
+    if (pb) {
+      const res = buyPromo(pb.dataset.promo);
+      if (!res.ok) { onToast(res.reason, 'bad'); sfx('error'); } else { onToast(`${PROMOS[pb.dataset.promo].name} is on air`, 'good'); sfx('cash'); }
+      onChange();
+      refreshModal();
+    }
+    const sh = e.target.closest('[data-share]');
+    if (sh) navigator.clipboard?.writeText(shareText(sh.dataset.share === 'won')).then(() => { sh.textContent = 'Copied'; }, () => { sh.textContent = 'Copy failed'; });
     const wb = e.target.closest('[data-wardrobe]');
     if (wb) {
       const id = wb.dataset.wardrobe;

@@ -1,4 +1,5 @@
 // Top rail, chip dock, build tray, goal plaque and toasts (DOM overlay).
+import { nextStep } from './tutorial.js';
 import { CATALOG, CATEGORIES, STAFF_TYPES, RESEARCH, GameState, FLOOR_STEPS, nextWing, fmtMoney, fmtTime, isUnlocked } from './state.js';
 import { hire, fire, wageOf, creditLimit, expandFloor } from './economy.js';
 import { crowdSlot, eventNow, crowdNow } from './events.js';
@@ -163,6 +164,7 @@ export function updateHUD() {
     b.classList.toggle('poor', b.dataset.cost !== undefined && Number(b.dataset.cost) > s.cash);
   });
   const chip = $('toolchip'), t = s.selectedTool;
+  document.body.classList.toggle('placing', !!t && t !== 'demolish');
   chip.classList.toggle('hidden', !t);
   if (t) chip.textContent = t === 'demolish' ? 'Demolishing. Esc to stop.' : `Placing ${CATALOG[t].name}. R to rotate, Esc to stop.`;
 }
@@ -189,10 +191,9 @@ function updateAlert() {
 // New players start in an empty room, so point them at the first thing to do until a game is placed.
 function updateHint() {
   const s = GameState, hint = $('hint');
-  const text = !s.objects.length ? 'Open Games below, pick a Slot Machine, then click the floor to place it.'
-    : !s.objects.some(o => CATALOG[o.type].bet) ? 'Place a game so guests have something to play.' : '';
+  const step = nextStep(), text = step ? step.text : '';
   hint.textContent = text;
-  hint.classList.toggle('hidden', !text || s.goals.index > 0);
+  hint.classList.toggle('hidden', !text || s.goals.index > 1);
 }
 
 function buyWing() {

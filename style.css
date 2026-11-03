@@ -254,3 +254,10 @@ input[type=range] { width: 100%; accent-color: var(--brass); }
 .jackpot span { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--brass); }
 .jackpot strong { color: #ffd86a; text-shadow: 0 0 8px rgba(255, 190, 70, .45); }
 @media (max-width: 1100px) { .jackpot span { display: none; } .jackpot strong::before { content: "JP "; color: var(--brass); font-size: 11px; letter-spacing: .1em; } }
+.finale-stats { display: grid; grid-template-columns: 1fr auto; gap: 4px 24px; max-width: 360px; margin: 0 auto 20px; text-align: left; }
+.finale-stats b { text-align: right; }
+#insp-reno { width: 100%; margin-top: 10px; padding: 7px; border-radius: 3px; font-weight: 600; color: var(--brass-lt); background: rgba(200, 160, 70, .16); box-shadow: inset 0 0 0 1px var(--brass); }
+#insp-reno:hover { background: rgba(200, 160, 70, .3); }
+/* Touch players have no R key: show a rotate button while a build tool is held. */
+#rotate-btn { display: none; padding: 10px 16px; border-radius: 3px; font-weight: 700; color: var(--brass-lt); background: rgba(25, 13, 8, .92); box-shadow: 0 0 0 1px var(--brass); }
+@media (pointer: coarse) { body.placing #rotate-btn { display: block; } button, .ink-btn { min-height: 40px; } }

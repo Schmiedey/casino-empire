@@ -1,4 +1,5 @@
 // Money and management: hiring, wages, upkeep, staffing alerts, research and bankruptcy.
+import { promoHour } from './upgrades.js';
 import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, nextWing, earn, closeHour, isGame, hasDealer, fmtMoney, diff } from './state.js';
 import { Staff } from './staff.js';
 import { rollEvents, eventHooks } from './events.js';
@@ -58,6 +59,7 @@ export function tickEconomy() {
     hooks.notify(`Research complete: ${RESEARCH[r.active.id].name}`);
     r.active = null;
   }
+  s.stats.peak = Math.max(s.stats.peak || 0, s.guests.length);
   checkGoals(hooks.notify, hooks.win);
 }
 
@@ -70,6 +72,7 @@ export function hourly() {
   if (wages) earn(-wages, 'wages');
   const news = rollEvents();
   if (news) hooks.notify(news);
+  promoHour(hooks.notify);
   closeHour();
   if (s.cash >= 0 || s.bankrupt) return;
   const limit = creditLimit();

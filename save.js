@@ -10,9 +10,9 @@ export function saveGame() {
   const data = {
     version: 3, // bump when a change to state.js would make older saves unsafe to load
     difficulty: s.difficulty, cash: s.cash, reputation: s.reputation, day: s.day, timeOfDay: s.timeOfDay, jackpotPool: s.jackpotPool,
-    floorLevel: s.floorLevel, research: s.research, ledger: s.ledger, stats: s.stats, goals: s.goals, event: s.event,
+    floorLevel: s.floorLevel, research: s.research, ledger: s.ledger, stats: s.stats, goals: s.goals, event: s.event, promo: s.promo,
     bossSprite: s.boss ? s.boss.sprite : 'boss',
-    objects: s.objects.map(o => ({ type: o.type, x: o.x, y: o.y, rot: o.rot, bet: o.bet, houseEdge: o.houseEdge, profit: o.profit, rounds: o.rounds })),
+    objects: s.objects.map(o => ({ type: o.type, x: o.x, y: o.y, rot: o.rot, bet: o.bet, houseEdge: o.houseEdge, profit: o.profit, rounds: o.rounds, level: o.level })),
     staff: s.staff.map(st => st.role),
   };
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage unavailable */ }
@@ -51,6 +51,7 @@ export function loadGame() {
   if (data.stats) s.stats = data.stats;
   if (data.goals) s.goals = data.goals;
   if (data.event) s.event = data.event;
+  s.promo = data.promo || null;
   s.boss = new Boss(data.bossSprite || 'boss');
   s.floorLevel = data.floorLevel || 0;
   for (const d of data.objects) if (CATALOG[d.type]) restoreObject(d);

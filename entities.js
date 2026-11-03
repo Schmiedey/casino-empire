@@ -1,6 +1,7 @@
 // Autonomous guests: spawning, the NPC state machine, trash, and the shared Mover base class.
 import { GameState, CATALOG, ENTRANCE, GRID, floorWidth, isGame, hasDealer, betOf, edgeOf, earn, addPopup } from './state.js';
 import { findPath, standTiles, toNodes, walkable } from './pathfinding.js';
+import { arrivalMult, whaleMult, wealthMult, decorMult } from './upgrades.js';
 import { crowdNow, guestCashMult, cheaterRate } from './events.js';
 import { sfx } from './sound.js';
 import { feedJackpot, tryJackpot, whaleArrives, whaleTick, whaleExit } from './vip.js';
@@ -47,6 +48,7 @@ export function appealOf(obj) {
     const dist = Math.hypot(o.x + o.w / 2 - obj.x - obj.w / 2, o.y + o.h / 2 - obj.y - obj.h / 2);
     if (dist < 6) a += d.appeal * 0.12 * (1 - dist / 6);
   }
+  a *= decorMult(obj);
   if (obj.houseEdge != null) a *= clamp(1 + (0.08 - obj.houseEdge) * 4, 0.5, 1.5); // fair games draw crowds
   if (isGame(obj)) { // novelty fades: a floor of one machine type is less of a draw than a varied one
     const same = GameState.objects.reduce((n, o) => n + (o.type === obj.type ? 1 : 0), 0);
@@ -117,7 +119,7 @@ export class Guest extends Mover {
     this.kind = 'guest';
     this.whale = whale; this.cheater = cheater; this.stolen = 0;
     const wealth = cheater ? 1 : 0.6 + 0.2 * GameState.reputation; // a better name draws deeper pockets
-    this.cash = (whale ? rand(4000, 9000) : cheater ? rand(800, 2500) : 100 + Math.random() ** 2 * 2400) * wealth * guestCashMult();
+    this.cash = (whale ? rand(4000, 9000) : cheater ? rand(800, 2500) : 100 + Math.random() ** 2 * 2400) * wealth * guestCashMult() * wealthMult();
     this.initialCash = this.cash;
     this.cashedOut = false;
     Object.assign(this, {
@@ -359,10 +361,10 @@ export function tickGuests() {
   const seats = open.reduce((n, o) => n + capacityOf(o), 0);
   const crowd = crowdNow();
   const cap = Math.min(80, Math.ceil(seats * 1.5 * Math.min(crowd, 1.4)) + 1); // the floor empties overnight and overflows at rush hour
-  let rate = (0.2 + 0.08 * g.reputation) * (g.research.done.marketing ? 1.25 : 1) * crowd;
+  let rate = (0.2 + 0.08 * g.reputation) * (g.research.done.marketing ? 1.25 : 1) * arrivalMult() * crowd;
   rate *= clamp(open.length ? open.reduce((s, o) => s + appealOf(o), 0) / open.length : 1, 0.5, 1.4);
   if (seats > 0 && g.guests.length < cap && Math.random() < rate) {
-    const whale = g.reputation >= 3 && open.some(o => betOf(o) >= 500) && Math.random() < 0.04 * g.reputation;
+    const whale = g.reputation >= 3 && open.some(o => betOf(o) >= 500) && Math.random() < 0.04 * g.reputation * whaleMult();
     const guest = new Guest({ whale, cheater: !whale && Math.random() < cheaterRate() });
     g.guests.push(guest);
     if (whale) g.guests.push(...whaleArrives(guest, () => new Guest({})));
