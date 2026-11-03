@@ -1,12 +1,12 @@
 // Money and management: hiring, wages, upkeep, staffing alerts, research and bankruptcy.
-import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, nextWing, earn, closeHour, isGame, hasDealer, fmtMoney } from './state.js';
+import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, nextWing, earn, closeHour, isGame, hasDealer, fmtMoney, diff } from './state.js';
 import { Staff } from './staff.js';
 import { rollEvents, eventHooks } from './events.js';
 import { checkGoals, assetValue } from './goals.js';
 
 export const hooks = { notify: () => {}, bankrupt: () => {}, win: () => {} }; // wired up by main.js
 
-export const wageOf = role => STAFF_TYPES[role].wage * (GameState.research.done.staff_training ? 0.85 : 1);
+export const wageOf = role => STAFF_TYPES[role].wage * (GameState.research.done.staff_training ? 0.85 : 1) * diff().costs;
 
 export function hire(role) {
   const t = STAFF_TYPES[role];
@@ -64,7 +64,7 @@ export function tickEconomy() {
 // Called once per in-game hour: pays upkeep and wages, closes the ledger hour.
 export function hourly() {
   const s = GameState;
-  const upkeep = s.objects.reduce((n, o) => n + (CATALOG[o.type].upkeep || 0), 0);
+  const upkeep = s.objects.reduce((n, o) => n + (CATALOG[o.type].upkeep || 0), 0) * diff().costs;
   const wages = s.staff.reduce((n, st) => n + wageOf(st.role), 0);
   if (upkeep) earn(-upkeep, 'upkeep');
   if (wages) earn(-wages, 'wages');
@@ -78,7 +78,7 @@ export function hourly() {
 }
 
 // The bank extends more credit as the casino's assets grow.
-export const creditLimit = () => 5000 + assetValue() * 0.4;
+export const creditLimit = () => 5000 + assetValue() * diff().credit;
 
 export function startResearch(id) {
   const r = GameState.research, p = RESEARCH[id];

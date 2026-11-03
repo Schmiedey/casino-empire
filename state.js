@@ -52,9 +52,23 @@ export const CATEGORIES = [
   { id: 'goals', label: 'Goals', icon: '🏆' },
 ];
 
+// Chosen on the title screen. credit: share of asset value the bank will lend before bankruptcy.
+// events: multiplier on random-event odds. costs: multiplier on upkeep and wages.
+export const DIFFICULTY = {
+  easy: { label: 'Easygoing', blurb: '$75,000, generous credit, quiet nights', cash: 75000, credit: 0.5, events: 0.7, costs: 0.9 },
+  standard: { label: 'Standard', blurb: '$50,000, the intended game', cash: 50000, credit: 0.4, events: 1, costs: 1 },
+  hard: { label: 'High Stakes', blurb: '$40,000, tight credit, more trouble', cash: 40000, credit: 0.3, events: 1.4, costs: 1.15 },
+};
+export const diff = () => DIFFICULTY[GameState.difficulty] || DIFFICULTY.standard;
+export function setDifficulty(id) {
+  GameState.difficulty = DIFFICULTY[id] ? id : 'standard';
+  GameState.cash = diff().cash;
+}
+
 const newHour = () => ({ income: 0, expense: 0, kinds: {} });
 
 export const GameState = {
+  difficulty: 'standard',
   cash: 50000,
   reputation: 3.0,
   tickSpeed: 0, // 0, 1, 2, 4; the title screen starts the clock

@@ -210,6 +210,10 @@ input[type=range] { width: 100%; accent-color: var(--brass); }
 #title h1 { margin: 0; font: 400 clamp(60px, 11.500vw, 148px)/.92 var(--display); color: var(--brass-lt); text-shadow: 0 0 34px rgba(255,190,90,.42), 0 3px 0 #6b3d10, 0 6px 22px rgba(0,0,0,.8); }
 #title p { max-width: 34ch; margin: 18px 0 22px; font-size: clamp(17px, 2vw, 21px); line-height: 1.35; text-shadow: 0 1px 6px #000; }
 #title-menu { display: flex; flex-wrap: wrap; gap: 10px; }
+#diff-pick { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#diff-pick button { padding: 6px 14px; border-radius: 3px; font-weight: 600; color: var(--ivory); background: rgba(35,18,10,.7); box-shadow: inset 0 0 0 1px var(--brass-dk); }
+#diff-pick button.on { color: #2b1508; background: var(--brass-lt); box-shadow: none; }
+#diff-pick small { flex-basis: 100%; color: var(--brass-lt); text-shadow: 0 1px 4px #000; }
 .big { padding: 12px 24px; border-radius: 3px; font-size: 19px; font-weight: 700; color: #2b1508; background: linear-gradient(var(--brass-lt), var(--brass)); box-shadow: 0 3px 0 var(--brass-dk), 0 8px 18px rgba(0,0,0,.6); }
 .big:hover { background: linear-gradient(#fff0b8, #d9b45a); }
 .big:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--brass-dk); }

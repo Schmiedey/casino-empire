@@ -1,5 +1,5 @@
 // Casino Empire - game loop, camera input and placement.
-import { GameState, GRID, TILE_W, TILE_H, WALL_H, CATALOG, anchorFor, checkPlacement, placeObject, removeObject, objectAt, addPopup, advanceTick, fmtMoney } from './state.js';
+import { GameState, GRID, TILE_W, TILE_H, WALL_H, CATALOG, anchorFor, checkPlacement, placeObject, removeObject, objectAt, addPopup, advanceTick, fmtMoney, DIFFICULTY, setDifficulty } from './state.js';
 import { camera, centerOn, zoomAt, tileAt, gridToScreen, clampZoom } from './iso.js';
 import { render } from './renderer.js';
 import { updateFx } from './fx.js';
@@ -230,6 +230,17 @@ async function boot() {
   cont.classList.toggle('hidden', !saved);
   fresh.classList.toggle('alt', saved);
   cont.onclick = () => { loadGame(); begin(true); };
+  let picked = 'standard';
+  const pick = id => {
+    picked = id;
+    document.querySelectorAll('#diff-pick button').forEach(b => {
+      b.classList.toggle('on', b.dataset.diff === id);
+      b.setAttribute('aria-checked', b.dataset.diff === id);
+    });
+    $('diff-blurb').textContent = DIFFICULTY[id].blurb;
+  };
+  document.querySelectorAll('#diff-pick button').forEach(b => { b.onclick = () => pick(b.dataset.diff); });
+  pick('standard');
   fresh.onclick = () => {
     if (saved && !fresh.dataset.sure) { // the autosave would be overwritten, so ask once
       fresh.dataset.sure = '1';
@@ -237,6 +248,7 @@ async function boot() {
       return;
     }
     clearSave();
+    setDifficulty(picked);
     begin(false);
   };
   requestAnimationFrame(frame);

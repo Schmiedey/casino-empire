@@ -37,6 +37,8 @@ function isOpen(obj, self) {
   return obj.users.filter(u => u !== self).length < capacityOf(obj) && freeSeats(obj, self).length > 0;
 }
 
+const SAME_TYPE_FADE = 0.03, SAME_TYPE_FLOOR = 0.7; // appeal lost per extra copy of one game, and its lower limit
+
 export function appealOf(obj) {
   let a = 1;
   for (const o of GameState.objects) {
@@ -46,6 +48,10 @@ export function appealOf(obj) {
     if (dist < 6) a += d.appeal * 0.12 * (1 - dist / 6);
   }
   if (obj.houseEdge != null) a *= clamp(1 + (0.08 - obj.houseEdge) * 4, 0.5, 1.5); // fair games draw crowds
+  if (isGame(obj)) { // novelty fades: a floor of one machine type is less of a draw than a varied one
+    const same = GameState.objects.reduce((n, o) => n + (o.type === obj.type ? 1 : 0), 0);
+    a *= Math.max(SAME_TYPE_FLOOR, 1 - SAME_TYPE_FADE * (same - 1));
+  }
   return a;
 }
 

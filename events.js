@@ -1,5 +1,5 @@
 // Daily rhythm: the crowd curve over 24 hours, plus random events that shake up a day.
-import { GameState, isGame, earn, fmtMoney } from './state.js';
+import { GameState, isGame, earn, fmtMoney, diff } from './state.js';
 import { netWorth } from './goals.js';
 
 export const eventHooks = { fire: () => {} }; // wired up by economy.js (importing it here would be circular)
@@ -74,7 +74,7 @@ export function rollEvents() {
     s.event = null;
     return `${name} is over`;
   }
-  if (!s.objects.some(isGame) || Math.random() >= (s.goals.index >= 3 ? BUSY_EVENT_CHANCE : EVENT_CHANCE)) return null;
+  if (!s.objects.some(isGame) || Math.random() >= (s.goals.index >= 3 ? BUSY_EVENT_CHANCE : EVENT_CHANCE) * diff().events) return null;
   const ids = Object.keys(EVENTS), id = ids[Math.floor(Math.random() * ids.length)], e = EVENTS[id];
   if (e.run) return e.run();
   s.event = { id, hoursLeft: e.hours };

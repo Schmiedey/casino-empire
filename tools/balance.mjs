@@ -1,12 +1,24 @@
-// Headless balance test: node tools/balance.mjs <bot|slots|slots-cage|tables> [days]
+// Headless balance test: node tools/balance.mjs <bot|slots|slots-cage|tables> [days] [seed] [difficulty]
 // Runs the real simulation with no browser, one scenario per process because game state is a singleton.
-import { GameState as G, CATALOG, RESEARCH, placeObject, checkPlacement, isUnlocked, advanceTick, nextWing, FLOOR_STEPS } from '../state.js';
+// A seed makes a run repeatable (it replaces Math.random), so old and new builds can be compared on the same rolls.
+// tools/sweep.mjs runs many seeds in parallel.
+import { GameState as G, CATALOG, RESEARCH, placeObject, checkPlacement, isUnlocked, advanceTick, nextWing, FLOOR_STEPS, setDifficulty } from '../state.js';
 import { tickGuests, updateGuests } from '../entities.js';
 import { tickEconomy, hourly, hire, startResearch, expandFloor } from '../economy.js';
 import { GOALS, netWorth } from '../goals.js';
 
-const [scenario = 'bot', daysArg] = process.argv.slice(2);
+const [scenario = 'bot', daysArg, seedArg, difficulty] = process.argv.slice(2);
 const days = Number(daysArg) || (scenario === 'bot' ? 120 : 8);
+const seed = seedArg === undefined ? null : Number(seedArg);
+if (seed !== null) { // mulberry32
+  let a = seed >>> 0;
+  Math.random = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 function tick() {
   advanceTick();
@@ -63,6 +75,7 @@ function buyNext(queue) {
 }
 
 if (scenario === 'bot') {
+  if (difficulty) setDifficulty(difficulty);
   const queue = [...BOT_ORDER], log = [];
   let reached = 0;
   for (let t = 0; t < days * 1440 && !G.goals.wonDay && !G.bankrupt; t++) {
@@ -78,7 +91,9 @@ if (scenario === 'bot') {
     if (G.goals.index > reached) { reached = G.goals.index; log.push(`${GOALS[reached - 1].name}: day ${G.day}`); }
   }
   console.log(log.join('\n'));
-  console.log({ won: G.goals.wonDay, bankrupt: G.bankrupt, day: G.day, cash: Math.round(G.cash), worth: Math.round(netWorth()), stars: +G.reputation.toFixed(2) });
+  const result = { seed, difficulty: G.difficulty, won: G.goals.wonDay, bankrupt: G.bankrupt, day: G.day, cash: Math.round(G.cash), worth: Math.round(netWorth()), stars: +G.reputation.toFixed(2) };
+  console.log(result);
+  console.log('RESULT ' + JSON.stringify(result));
 } else {
   G.floorLevel = FLOOR_STEPS.length - 1; // these layouts use the whole room
   G.goals.index = GOALS.length; // goal rewards would distort the income figures

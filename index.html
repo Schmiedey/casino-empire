@@ -81,6 +81,12 @@
     <p>Las Vegas, 1962. You have $50,000 and an empty room off the Strip.</p>
     <div id="title-menu" class="hidden">
       <button id="btn-continue" class="big hidden">Continue</button>
+      <div id="diff-pick" role="radiogroup" aria-label="Difficulty">
+        <button data-diff="easy" role="radio">Easygoing</button>
+        <button data-diff="standard" role="radio" class="on">Standard</button>
+        <button data-diff="hard" role="radio">High Stakes</button>
+        <small id="diff-blurb"></small>
+      </div>
       <button id="btn-new" class="big">Open a new casino</button>
       <a href="tools/models.html" class="big alt" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">View Player Models &amp; Wardrobe</a>
     </div>
