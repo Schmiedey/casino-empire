@@ -3,3 +3,4 @@ tools/art/out/
 node_modules/
 dist/
 tools/out-sweep.json
+.playwright-mcp/
