@@ -237,7 +237,8 @@ input[type=range] { width: 100%; accent-color: var(--brass); }
 @media (max-width: 620px) {
   #rail { grid-template-columns: auto auto; justify-content: space-between; }
   .rail-group.end, #date { display: none; }
-  #left-col { display: none; }
+  #goal { display: none; } /* the goal plaque will not fit; the opening hint and Rotate still do */
+  #left-col { width: calc(100vw - 24px); }
   #fin-kinds, .figures { grid-template-columns: 1fr 1fr; }
   #dock { gap: 0; padding: 0 2px; }
   .chip { width: 52px; font-size: 11.500px; }
