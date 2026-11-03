@@ -220,6 +220,7 @@ export class Guest extends Mover {
     if (this.thirst > 75) needs.thirst = (needs.thirst || 0) + 1;
     if (this.bladder > 80) needs.bladder = (needs.bladder || 0) + 1;
     s.reputation = clamp(s.reputation + (clamp((this.happiness + 15) / 20, 0, 5) - s.reputation) * 0.025, 0, 5);
+    if (this.cheater && this.stolen > 0) s.stats.escaped = (s.stats.escaped || 0) + this.stolen;
     s.stats.visits++;
   }
 

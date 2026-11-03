@@ -159,6 +159,8 @@ function exitAdvice(exits, needs, total) {
   if (share(needs.bladder) >= 0.2) return 'Guests are leaving desperate for a restroom. Add one.';
   if (share(exits.broke) >= 0.12) return 'Guests are running out of money. Add an ATM or lower your bets.';
   if (s.trash.length >= 8) return `Trash is piling up and costing you stars. Hire ${s.staff.some(st => st.role === 'janitor') ? 'another janitor' : 'a janitor'}.`;
+  if ((s.stats.escaped || 0) >= 500 && s.stats.escaped > (s.stats.caught || 0) * 300) return `Cheaters have walked off with ${money(s.stats.escaped)}. Hire more security guards.`;
+  if (s.stats.poached && s.staff.length < (s.stats.peakStaff || 0)) return 'A rival poached your staff and you have not replaced them. Hire again from the Staff chip.';
   return 'Nothing stands out. Keep building and watch your stars.';
 }
 
@@ -182,7 +184,7 @@ function updateFinance() {
     return `<div><span>${EXIT_LABELS[k]}</span><b>${total ? Math.round(v / total * 100) : 0}%</b></div>`;
   }).join('');
   $('fin-advice').textContent = exitAdvice(exits, needs, total);
-  $('fin-foot').textContent = `${GameState.stats.visits.toLocaleString('en-US')} guests served, ${GameState.stats.caught} cheaters caught, ${money(L.capex)} invested in the floor`;
+  $('fin-foot').textContent = `${GameState.stats.visits.toLocaleString('en-US')} guests served, ${GameState.stats.caught} cheaters caught (${money(GameState.stats.escaped || 0)} lost to ones who got away), ${GameState.stats.poached || 0} staff poached, ${money(L.capex)} invested in the floor`;
   drawChart(hours);
 }
 

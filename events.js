@@ -45,6 +45,8 @@ function poach() {
   if (staff.length < 2) return null;
   const who = staff[Math.floor(Math.random() * staff.length)];
   if (GameState.research.done.staff_training && Math.random() < 0.6) return `A rival casino tried to poach your ${who.role}, but staff training kept them loyal`;
+  GameState.stats.poached = (GameState.stats.poached || 0) + 1;
+  GameState.stats.peakStaff = staff.length;
   eventHooks.fire(who);
   return `A rival casino poached one of your ${who.role}s. Hire a replacement from the Staff chip`;
 }
