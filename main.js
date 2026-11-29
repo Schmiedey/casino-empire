@@ -211,7 +211,7 @@ document.getElementById('alert').addEventListener('click', () => {
 
 const keys = new Set();
 window.addEventListener('keydown', e => {
-  if (e.target instanceof HTMLInputElement || !started) return; // the title screen has its own keys (title.js)
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || !started) return; // the title screen has its own keys (title.js)
   const k = e.key.toLowerCase();
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys.add(k); e.preventDefault(); }
   else if (k === 'p' && started && !isModalOpen()) togglePhoto();

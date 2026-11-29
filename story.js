@@ -21,7 +21,7 @@ const BEATS = {
       kicker: 'A visitor from Chicago', title: 'A friendly loan',
       body: '<p>A soft-spoken man in a camel coat says his associates admire the room. They would like to help it grow: <b>$40,000</b> today, <b>$55,000</b> back in eight days. No paperwork.</p>',
       choices: [
-        { label: 'Take the money', sub: '+$40,000 now, $55,000 due on day ' + (GameState.day + 8), act: () => { earn(40000, 'loan'); flags().loanDue = GameState.day + 8; } },
+        { label: 'Take the money', sub: '+$40,000 now, $55,000 due on day ' + (GameState.day + 8) + '. Come up short and the debt grows', act: () => { earn(40000, 'loan'); flags().loanDue = GameState.day + 8; flags().loanOwed = 55000; } },
         { label: 'Show him the door', sub: 'Word gets around that you run a clean house', act: () => { nudgeRep(0.05); } },
       ],
     }),
@@ -115,11 +115,17 @@ export function storyHour() {
   }
   const hr = Math.floor(s.timeOfDay / 60);
   if (hr === 10) { // morning business: debts and consequences
-    if (f.loanDue && s.day === f.loanDue - 1) say('Chicago collects $55,000 at 10 AM tomorrow. Have it in the bankroll.', 'bad');
+    const owed = f.loanOwed || 55000; // saves from before the debt could roll over owe the flat $55,000
+    if (f.loanDue && s.day === f.loanDue - 1) say(`Chicago collects ${fmtMoney(owed)} at 10 AM tomorrow. Have it in the bankroll.`, 'bad');
     if (f.loanDue && s.day >= f.loanDue) {
-      earn(-55000, 'loan'); f.loanDue = null;
-      if (s.cash < 0) { nudgeRep(-0.3); say('Your Chicago friends collected $55,000, and they were not polite about it.', 'bad'); }
-      else say('The man in the camel coat collected $55,000. Square.', '');
+      // They take what is in the bankroll, never more: what is missing comes back in three days with a fifth on top.
+      const paid = Math.min(owed, Math.max(0, Math.floor(s.cash)));
+      if (paid) earn(-paid, 'loan');
+      if (paid >= owed) { f.loanDue = null; f.loanOwed = 0; say(`The man in the camel coat collected ${fmtMoney(owed)}. Square.`, ''); }
+      else {
+        f.loanOwed = Math.round((owed - paid) * 1.2); f.loanDue = s.day + 3; nudgeRep(-0.3);
+        say(`Chicago took the ${fmtMoney(paid)} you had and they were not polite about it. You still owe ${fmtMoney(f.loanOwed)}, due in 3 days.`, 'bad');
+      }
     }
     if (f.scandal && s.day >= f.scandal) { f.scandal = null; nudgeRep(-0.6); say('The auditor talked. Bribery story on the front page. Stars down.', 'bad'); }
     if (f.premiere && s.day >= f.premiere) { f.premiere = null; nudgeRep(0.3); say('The picture opens. Your casino is famous. Stars up.', 'good'); }

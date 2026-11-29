@@ -40,11 +40,12 @@ export function watchStreak(g, obj, won, bet) {
   if (g.streak < (g.cheater ? 3 : 5) || GameState.tick - st().lastPit < 360) return;
   st().lastPit = GameState.tick;
   const honestTell = rnd() < (g.cheater ? 0.25 : 0.75); // tells are right most of the time, not always
-  pit = { g, obj, tell: pickOf(honestTell ? TELLS_HONEST : TELLS_CHEAT), until: performance.now() + 20000 };
+  pit = { g, obj, tell: pickOf(honestTell ? TELLS_HONEST : TELLS_CHEAT), secs: 20, until: performance.now() + 20000 };
   showPit();
 }
 
-function showPit() {
+// The call panel: one at a time (the pit boss's or the doorman's), with a clock that runs out. The game keeps going.
+function panel(kick, text, btns) {
   let el = document.getElementById('pitcall');
   if (!el) {
     el = document.createElement('div'); el.id = 'pitcall'; document.body.append(el);
@@ -53,17 +54,21 @@ function showPit() {
       if (b) pitChoice(b.dataset.pit);
     });
   }
-  const { g, obj, tell } = pit;
-  el.innerHTML = `<div class="pc-kick">Pit boss call</div>
-    <div class="pc-text"><b>${nameOf(g)}</b> has won ${g.streak} hands running at the ${CATALOG[obj.type].name}. The pit boss says he ${tell}.</div>
-    <div class="pc-btns"><button data-pit="watch">Watch him</button><button data-pit="ban">Throw him out</button><button data-pit="ride">Let it ride</button></div>
+  el.innerHTML = `<div class="pc-kick">${kick}</div><div class="pc-text">${text}</div>
+    <div class="pc-btns">${btns.map(([id, label, sub]) => `<button data-pit="${id}">${label}${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>
     <span class="pc-time"><i></i></span>`;
   el.classList.remove('hidden');
   sfx('card');
 }
+function showPit() {
+  const { g, obj, tell } = pit;
+  panel('Pit boss call', `<b>${nameOf(g)}</b> has won ${g.streak} hands running at the ${CATALOG[obj.type].name}. The pit boss says he ${tell}.`,
+    [['watch', 'Watch him'], ['ban', 'Throw him out'], ['ride', 'Let it ride']]);
+}
 
 function pitChoice(id) {
   if (!pit) return;
+  if (pit.rush) { pit.rush[id]?.(); return closePit(); }
   const { g } = pit;
   if (id === 'watch') { callHooks.focus(g); return; }
   if (id === 'ban' && !g.dead && g.state !== 'LEAVING') {
@@ -79,27 +84,25 @@ function closePit() { pit = null; document.getElementById('pitcall')?.classList.
 // Every frame: run the call's clock down; when it runs out, the streak plays on.
 export function updatePit() {
   if (!pit) return;
-  const left = (pit.until - performance.now()) / 20000;
+  const now = performance.now();
+  if (!GameState.tickSpeed) pit.until += now - (pit.seen || now); // pausing the game holds the call's clock too
+  pit.seen = now;
+  const left = (pit.until - now) / (pit.secs * 1000);
   const bar = document.querySelector('#pitcall .pc-time i');
   if (bar) bar.style.width = `${Math.max(0, left) * 100}%`;
-  if (left <= 0 || pit.g.dead) closePit();
+  if (left <= 0 || pit.g?.dead) closePit();
 }
 
 // ---- the 8 PM rush --------------------------------------------------------------------
-function rushCard() {
+function rushCall() {
   const waiting = Math.round(GameState.guests.length * 0.6 + 10), compCost = waiting * 15;
-  const set = (k, hours) => { fx()[k] = hours; };
-  return {
-    kicker: '8 PM at the front doors', title: `A crowd of ${waiting} at the rope`,
-    body: '<p>The Strip is out in force tonight and your doorman wants to know what to do with them.</p>',
-    choices: [
-      { label: 'Open the velvet rope', sub: '+50% guests for 3 hours, twice the mess', act: () => set('rope', 3) },
-      { label: 'Raise the table minimums', sub: 'Fewer guests, deeper pockets and more whales for 3 hours', act: () => set('minimums', 3) },
-      { label: 'Comp drinks at the door', sub: `-${fmtMoney(compCost)}: everyone on the floor happier, +20% guests for 3 hours`,
-        act: () => { earn(-compCost, 'comps'); set('comps', 3); for (const g of GameState.guests) { g.thirst = 0; g.happiness = Math.min(100, g.happiness + 10); } } },
-      { label: 'Business as usual' },
-    ],
-  };
+  const set = k => { fx()[k] = 3; };
+  pit = { secs: 30, until: performance.now() + 30000, rush: {
+    rope: () => set('rope'), minimums: () => set('minimums'),
+    comps: () => { earn(-compCost, 'comps'); set('comps'); for (const g of GameState.guests) { g.thirst = 0; g.happiness = Math.min(100, g.happiness + 10); } },
+  } };
+  panel('8 PM at the front doors', `<b>A crowd of ${waiting} at the rope.</b> Pick a door policy for the next 3 hours, or let the clock run out for business as usual.`,
+    [['rope', 'Open the rope', '+50% guests, twice the mess'], ['minimums', 'Raise minimums', 'Fewer guests, more whales'], ['comps', 'Comp drinks', `${fmtMoney(-compCost)}, +20% guests`]]);
 }
 
 // ---- crises ---------------------------------------------------------------------------
@@ -208,7 +211,7 @@ export function callsHour() {
   for (const k in st().fx) if (st().fx[k] > 0) st().fx[k]--;
   if (!callHooks.show) return;
   const h = hourNow(), c = st();
-  if (h === 20 && s.day - (c.rushDay || -9) >= 3 && s.guests.length >= 15 && claimCard()) { c.rushDay = s.day; return callHooks.show(rushCard()); }
+  if (h === 20 && s.day - (c.rushDay || -9) >= 2 && s.guests.length >= 15 && !pit) { c.rushDay = s.day; return rushCall(); }
   const follow = mobHour(s);
   if (follow) return callHooks.show(follow);
   if (s.day - c.lastCrisis < 4 || h < 11 || h > 23 || rnd() > 0.12) return;

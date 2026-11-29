@@ -266,6 +266,20 @@ body.photo #rail, body.photo #left-col, body.photo #dock, body.photo #flyout, bo
 
 .speeds button:disabled { opacity: .3; cursor: default; background: transparent; }
 
-/* The feedback line under the end-of-game stats and on the Settings page. */
-.feedback { margin: 16px 0 0; font-size: 13px; line-height: 1.5; opacity: .85; }
-.feedback a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+/* The feedback line (Settings page, end-of-game cards) and the box it opens (feedback.js). */
+.feedback { margin: 16px 0 0; font-size: 13px; line-height: 1.5; opacity: .9; }
+.feedback button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+#fb { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(6, 6, 12, .6); }
+#fb.hidden { display: none; }
+.fb-box { width: min(480px, 100%); padding: 20px 22px 16px; border-radius: 18px; color: var(--fg); background: var(--solid); border: 1px solid var(--line-hi); box-shadow: var(--lift); }
+.fb-box h2 { margin: 0 0 12px; font: 600 20px var(--display); }
+.fb-moods { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.fb-mood, .fb-plain { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line-hi); background: rgba(255, 255, 255, .05); color: var(--fg); font: 600 12.5px var(--text); cursor: pointer; }
+.fb-mood[aria-pressed="true"] { color: #1a1408; background: var(--accent); border-color: transparent; }
+.fb-box textarea { display: block; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-hi); background: rgba(0, 0, 0, .25); color: var(--fg); font: 14px/1.45 var(--text); resize: vertical; }
+.fb-note { margin: 8px 0 12px; font-size: 11.5px; line-height: 1.4; color: var(--fg-dim); overflow-wrap: anywhere; }
+.fb-foot { display: flex; align-items: center; gap: 8px; }
+.fb-foot #fb-msg { flex: 1; font-size: 12.5px; color: var(--fg-dim); }
+.fb-plain { border-radius: 10px; }
+.fb-foot .ink-btn { padding: 7px 14px; }
+#pitcall button small { display: block; margin-top: 2px; font-weight: 500; font-size: 11px; line-height: 1.25; opacity: .72; }

@@ -1,6 +1,9 @@
 // End-of-game screens: a stats card plus a shareable text summary.
 import { GameState, fmtMoney } from './state.js';
 import { netWorth, currentLicense } from './goals.js';
+import { feedbackHTML } from './feedback.js';
+
+export { feedbackHTML }; // the line that opens the feedback box, shown under the stats and on the Settings page
 
 const n = v => Math.round(v || 0).toLocaleString('en-US');
 
@@ -12,10 +15,6 @@ function rows() {
     ['Reputation', `${s.reputation.toFixed(1)} stars`], ['License', currentLicense()],
   ];
 }
-
-// Where players can say what broke or bored them. Shown under the end-of-game stats and on the Settings page.
-const FEEDBACK_URL = 'https://github.com/Schmiedey/casino-empire/issues/new?title=Feedback%3A%20';
-export const feedbackHTML = () => `<p class="feedback">Something broken, confusing or not fun? <a href="${FEEDBACK_URL}" target="_blank" rel="noopener">Tell me on GitHub</a>. It takes a minute and shapes what gets built next.</p>`;
 
 export const statsHTML = () => `<div class="finale-stats">${rows().map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}</div>${feedbackHTML()}`;
 

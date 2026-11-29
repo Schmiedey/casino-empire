@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Casino Empire soak sweep</title>
+<!-- Runs the browser soak test (tools/soak.js) on several seeds, one after another, each in its own copy of the game.
+     Open through the dev server: http://localhost:5173/tools/sweep.html?seeds=1,2,3,4&days=60
+     Other options: answers=random|first|last, off=story,calls,... (see soak.js), full (do not stop at the win), chain.
+     The table is also on window.__sweep. Not deployed. -->
+<style>body { margin: 20px; background: #15161d; color: #ececf2; font: 13px/1.5 ui-monospace, Menlo, monospace; } iframe { position: fixed; left: -9999px; width: 1280px; height: 800px; border: 0; }</style>
+<pre id="out">starting…</pre>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const seeds = (q.get('seeds') || '1,2,3,4').split(',').map(Number), days = Number(q.get('days')) || 60;
+const opts = { days, answers: q.get('answers') || 'random', off: (q.get('off') || '').split(',').filter(Boolean), chain: q.has('chain'), stopOnWin: !q.has('full') };
+const rows = [], sweep = window.__sweep = { done: false, opts, rows, summary: null };
+const pad = (v, n) => String(v ?? '-').padStart(n);
+const median = list => { const s = list.filter(v => v != null).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
+
+function show() {
+  const head = 'seed   won  broke  rooms opened      worth $k on day 10 / 20 / 30 / 40   cards/day  pit/day  errors';
+  const lines = rows.map(r => `${pad(r.seed, 4)} ${pad(r.won, 5)} ${pad(r.bankrupt, 6)}  ${pad(r.rooms.join(' '), 16)}  ${[10, 20, 30, 40].map(d => pad(r.worth[d - 1], 7)).join(' ')}   ${pad(r.cardsPerDay, 9)} ${pad(r.pitPerDay, 8)} ${pad(r.errors, 7)}`);
+  const s = sweep.summary;
+  document.getElementById('out').textContent = [JSON.stringify(opts), head, ...lines, s ? `\nwon ${s.won}/${rows.length}, bankrupt ${s.bankrupt}, median win day ${s.medianWin}, median Gold Room day ${s.medianGold}` : `\nrunning seed ${seeds[rows.length]}…`].join('\n');
+}
+
+for (const seed of seeds) {
+  show();
+  const frame = document.createElement('iframe');
+  frame.src = '../index.html';
+  document.body.append(frame);
+  await new Promise(done => { frame.onload = done; });
+  const w = frame.contentWindow;
+  while (!w.__game || !w.document.getElementById('t-load').classList.contains('hidden')) await new Promise(r => setTimeout(r, 50)); // modules and art in
+  const tag = w.document.createElement('script'); // a module script of the frame's own, so soak.js binds to that copy of the game
+  tag.type = 'module';
+  tag.textContent = `import { runSoak } from ${JSON.stringify(new URL('soak.js', location.href).href)}; window.__runSoak = runSoak;`;
+  w.document.head.append(tag);
+  while (!w.__runSoak) await new Promise(r => setTimeout(r, 50));
+  w.__game.begin(false);
+  const r = await w.__runSoak({ seed, ...opts });
+  const n = r.perDay.length || 1;
+  rows.push({ seed, won: r.final.won, bankrupt: r.final.bankrupt ? r.final.day : null, rooms: r.rooms, worth: r.worth, cardsPerDay: r.cardsPerDay, pitPerDay: +(r.pit / n).toFixed(1), errors: r.errors.length, errorList: r.errors, ledger: r.ledger, final: r.final });
+  frame.remove();
+}
+sweep.summary = { won: rows.filter(r => r.won).length, bankrupt: rows.filter(r => r.bankrupt).length, medianWin: median(rows.map(r => r.won)), medianGold: median(rows.map(r => r.rooms[0])) };
+sweep.done = true;
+show();
+</script>

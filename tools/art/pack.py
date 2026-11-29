@@ -96,7 +96,9 @@ for key, m in meta.items():
         if bc:
             props.append((key + '#bloom', bc[0], half / 2, bc[1], bc[2]))
 
-table = {'props': shelf_pack(props, 'props.webp'), 'people': shelf_pack(people, 'people.webp', 94, 95)}
+# People at quality 84: not distinguishable from 94 at full size or on screen (they are drawn at a third to two
+# thirds scale), and a third smaller. It is the largest file the game loads.
+table = {'props': shelf_pack(props, 'props.webp'), 'people': shelf_pack(people, 'people.webp', 84, 90)}
 
 # room bakes, one per casino (room, room_oasis, room_meridian): stored whole, each with its own scale
 for key in sorted(k for k in meta if k.startswith('room') and not k.endswith('_mask')):

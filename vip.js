@@ -88,7 +88,7 @@ export function whaleExit(w) {
   if (w.happiness >= 65) {
     const tip = Math.round(Math.max(0, w.cash) * 0.05 + w.initialCash * 0.02);
     earn(tip, 'tips'); addPopup(w.x, w.y, `+${fmtMoney(tip)}`, '#ffd86a');
-    GameState.reputation = clamp(GameState.reputation + 0.08, 0, 5);
+    GameState.reputation = clamp(GameState.reputation + 0.04, 0, 5);
     vipHooks.notify(`The high roller left delighted: ${fmtMoney(tip)} tip and stars up`);
   } else if (w.happiness < 40) {
     GameState.reputation = clamp(GameState.reputation - 0.1, 0, 5);

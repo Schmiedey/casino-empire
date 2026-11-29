@@ -74,13 +74,20 @@ a screen. So the same bot now plays in the real page, answers every card, opens 
 Thirty in-game days take about six seconds; 260 days through all three casinos take under three minutes. It found:
 
 - **Three clock-stopping cards a day.** One of them, a door-policy choice at 8 PM, fired every single night. Now the
-  systems that raise cards share a budget: one choice a day, never within three hours of another. It is down to two
-  a day, and one of those is the morning ledger, which you can switch off.
+  systems that raise cards share a budget (one choice a day, never within three hours of another), and the door
+  policy is a 30-second prompt that does not stop the clock. It is down to under two a day, and one of those is the
+  morning ledger, which you can switch off.
 - **The pit boss called seven times a day.** A 20-second prompt, seven times. Now at most once in six game hours.
 - **A "special" event that was not special.** At four stars a high roller walked in dozens of times a night, each with
   a fanfare and a banner. The fanfare now plays at most once in three game hours.
 - **One loan ended two runs on the same day.** Take $40,000, owe $55,000 eight days later, collected with no warning.
-  There is a warning the day before now.
+  Now there is a warning, and coming up short costs stars and interest instead of the casino.
+- **I had been tuning for a bad player.** The bot hired dealers for tables it could not place yet. Fixing that one
+  habit moved its win from day 47 to day 35, so every number I had trusted was about a wasteful player.
+- **The whole economy was one cliff.** About 15 flat days, then net worth went up tenfold in the ten days after the
+  first $500 table opened, because that is when whales start arriving and at four stars they were a fifth of all
+  traffic. Whales are a third as common now and the cheap games cost less to run. It is a gentler cliff, not a slope yet;
+  the real fix is a middle tier of games, which is next.
 - Zero crashes in 260 days, which I did not expect.
 
 Run-to-run noise is big (the same seed finished day 31 with $36k in one run and $1.5M in another, depending on when

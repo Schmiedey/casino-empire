@@ -25,6 +25,6 @@ The game autosaves to the browser every in-game hour. Settings (in the office wi
 
 - `CLAUDE.md` holds the full design spec and every balance decision.
 - Balance test: `node tools/balance.mjs <bot|slots|slots-cage|tables> [days] [seed]` runs the real simulation headlessly; `node tools/sweep.mjs` runs many seeds. Results vary run to run, so judge changes over several seeds.
-- Soak test: start a game in the browser, then run `(await import('/tools/soak.js')).runSoak({ days: 30, seed: 1 })` in the console. The same bot plays the real page, answers every card, opens every panel daily, and reports errors and how often the clock was stopped. Add `chain: true, days: 260` to play through all three casinos.
+- Soak test: start a game in the browser, then run `(await import('/tools/soak.js')).runSoak({ days: 30, seed: 1 })` in the console. The same bot plays the real page, answers every card, opens every panel daily, and reports errors and how often the clock was stopped. Add `chain: true, days: 260` to play through all three casinos. `tools/sweep.html?seeds=1,2,3,4,5,6&days=70` runs it across seeds and prints a table.
 - After adding or removing a module, run `node tools/preload.mjs` so index.html preloads it (`tools/package.sh` does this too).
 - Art is pre-rendered in Blender by the scripts in `tools/art`: `tools/art/build_all.sh people props icons room hero`, then `python3 tools/art/pack.py` builds `assets/`. Rendered frames in `tools/art/out` are not committed.

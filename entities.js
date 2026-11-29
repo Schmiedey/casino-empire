@@ -381,7 +381,7 @@ export function tickGuests() {
   let rate = (0.2 + 0.08 * g.reputation) * (g.research.done.marketing ? 1.25 : 1) * arrivalMult() * crowd;
   rate *= clamp(open.length ? open.reduce((s, o) => s + appealOf(o), 0) / open.length : 1, 0.5, 1.4);
   if (seats > 0 && g.guests.length < cap && Math.random() < rate) {
-    const whale = g.reputation >= 3 && open.some(o => betOf(o) >= 500) && Math.random() < 0.04 * g.reputation * whaleMult();
+    const whale = g.reputation >= 3 && open.some(o => betOf(o) >= 500) && Math.random() < 0.013 * g.reputation * whaleMult();
     const guest = new Guest({ whale, cheater: !whale && Math.random() < cheaterRate() });
     g.guests.push(guest);
     if (whale) g.guests.push(...whaleArrives(guest, () => new Guest({})));

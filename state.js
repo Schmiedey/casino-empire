@@ -27,16 +27,16 @@ export const TICKS_PER_HOUR = 60 / MIN_PER_TICK;
 export const FACING = [{ x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }, { x: 1, y: 0 }];
 
 export const CATALOG = {
-  slot_machine: { name: 'Slot Machine', cat: 'games', w: 1, h: 1, cost: 1000, upkeep: 8, capacity: 1, bet: 15, houseEdge: 0.12, playTicks: 4, height: 46, base: '#6d1b8f', accent: '#ff3df0', blurb: 'Cheap, fast, 12% edge' },
-  blackjack_table: { name: 'Blackjack Table', cat: 'games', w: 2, h: 2, cost: 5000, upkeep: 45, capacity: 4, requiresDealer: true, bet: 100, houseEdge: 0.04, playTicks: 8, height: 16, base: '#3a2414', accent: '#35ffa0', felt: '#0e7a46', blurb: 'Needs a dealer. 4 seats' },
-  roulette_table: { name: 'Roulette Table', cat: 'games', w: 2, h: 3, cost: 8000, upkeep: 80, capacity: 6, requiresDealer: true, bet: 150, houseEdge: 0.06, playTicks: 10, height: 16, base: '#3a2414', accent: '#ff5c5c', blurb: 'Needs a dealer. 6 seats' },
+  slot_machine: { name: 'Slot Machine', cat: 'games', w: 1, h: 1, cost: 1000, upkeep: 6, capacity: 1, bet: 15, houseEdge: 0.12, playTicks: 4, height: 46, base: '#6d1b8f', accent: '#ff3df0', blurb: 'Cheap, fast, 12% edge' },
+  blackjack_table: { name: 'Blackjack Table', cat: 'games', w: 2, h: 2, cost: 5000, upkeep: 32, capacity: 4, requiresDealer: true, bet: 100, houseEdge: 0.04, playTicks: 8, height: 16, base: '#3a2414', accent: '#35ffa0', felt: '#0e7a46', blurb: 'Needs a dealer. 4 seats' },
+  roulette_table: { name: 'Roulette Table', cat: 'games', w: 2, h: 3, cost: 8000, upkeep: 58, capacity: 6, requiresDealer: true, bet: 150, houseEdge: 0.06, playTicks: 10, height: 16, base: '#3a2414', accent: '#ff5c5c', blurb: 'Needs a dealer. 6 seats' },
   diamond_slot: { name: 'Diamond Slot', cat: 'games', w: 1, h: 1, cost: 4500, upkeep: 30, capacity: 1, bet: 100, houseEdge: 0.10, playTicks: 4, height: 50, base: '#0e3b8f', accent: '#6fd8ff', research: 'diamond_slots', blurb: 'High-roller slot, $100 bets' },
   poker_table: { name: 'High Roller Poker', cat: 'games', w: 2, h: 2, cost: 12000, upkeep: 90, capacity: 5, requiresDealer: true, bet: 500, houseEdge: 0.05, playTicks: 10, height: 16, base: '#2a1030', accent: '#c77dff', felt: '#5a1a7a', research: 'high_roller_poker', blurb: 'Dealer. $500 bets, 5 seats' },
   baccarat_table: { name: 'VIP Baccarat', cat: 'games', w: 2, h: 3, cost: 22000, upkeep: 140, capacity: 7, requiresDealer: true, bet: 1000, houseEdge: 0.045, playTicks: 12, height: 16, base: '#3a2a08', accent: '#ffd54a', felt: '#8a1c3c', research: 'vip_baccarat', blurb: 'Dealer. $1000 bets, 7 seats' },
-  drink_bar: { name: 'Drink Bar', cat: 'amenities', w: 2, h: 1, cost: 3000, upkeep: 25, capacity: 3, price: 25, height: 26, base: '#243b6b', accent: '#3de1ff', blurb: 'Quenches thirst, +risk' },
-  cashier_cage: { name: 'Cashier Cage', cat: 'amenities', w: 2, h: 2, cost: 4000, upkeep: 30, capacity: 4, tipRate: 0.03, happiness: 12, height: 40, base: '#7a5a14', accent: '#ffd54a', blurb: 'Big winners cash out: happier, 3% tips' },
+  drink_bar: { name: 'Drink Bar', cat: 'amenities', w: 2, h: 1, cost: 3000, upkeep: 20, capacity: 3, price: 25, height: 26, base: '#243b6b', accent: '#3de1ff', blurb: 'Quenches thirst, +risk' },
+  cashier_cage: { name: 'Cashier Cage', cat: 'amenities', w: 2, h: 2, cost: 4000, upkeep: 24, capacity: 4, tipRate: 0.03, happiness: 12, height: 40, base: '#7a5a14', accent: '#ffd54a', blurb: 'Big winners cash out: happier, 3% tips' },
   atm: { name: 'ATM', cat: 'amenities', w: 1, h: 1, cost: 1500, fee: 10, refill: 200, height: 40, base: '#1d3557', accent: '#4dd0ff', blurb: '$10 fee, +$200 cash' },
-  restroom: { name: 'Restroom', cat: 'amenities', w: 2, h: 2, cost: 2500, upkeep: 15, capacity: 2, height: 44, base: '#1f6f6a', accent: '#6dffe0', blurb: 'Resets bladder' },
+  restroom: { name: 'Restroom', cat: 'amenities', w: 2, h: 2, cost: 2500, upkeep: 12, capacity: 2, height: 44, base: '#1f6f6a', accent: '#6dffe0', blurb: 'Resets bladder' },
   decor_plant: { name: 'Potted Plant', cat: 'build', w: 1, h: 1, cost: 250, upkeep: 0, appeal: 1, height: 30, base: '#6b3f1e', accent: '#4cd964', blurb: 'Boosts nearby appeal' },
   lounge_sofa: { name: 'Lounge Sofa', cat: 'build', w: 2, h: 1, cost: 600, upkeep: 0, appeal: 2, height: 12, base: '#8a1c3c', accent: '#ff7aa2', blurb: 'Boosts nearby appeal' },
   // Room items: only placeable in their room (roomitems.js runs them). They show under Rooms in the dock.
@@ -105,7 +105,7 @@ export const CATEGORIES = [
 export const DIFFICULTY = {
   easy: { label: 'Easygoing', blurb: '$75,000, generous credit, quiet nights', cash: 75000, credit: 0.5, events: 0.7, costs: 0.9 },
   standard: { label: 'Standard', blurb: '$50,000, the intended game', cash: 50000, credit: 0.4, events: 1, costs: 1 },
-  hard: { label: 'High Stakes', blurb: '$40,000, tight credit, more trouble', cash: 40000, credit: 0.3, events: 1.4, costs: 1.15 },
+  hard: { label: 'High Stakes', blurb: '$40,000, tight credit, more trouble', cash: 40000, credit: 0.3, events: 1.4, costs: 1.35 },
 };
 export const diff = () => DIFFICULTY[GameState.difficulty] || DIFFICULTY.standard;
 export function setDifficulty(id) {

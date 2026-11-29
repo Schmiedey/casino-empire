@@ -6,7 +6,7 @@ import { hire, startResearch, expandFloor } from '../economy.js';
 
 export const row = (t, y, n, x0, dx) => Array.from({ length: n }, (_, i) => [t, x0 + i * dx, y]);
 export const hires = (role, n) => Array.from({ length: n }, () => ['hire', role]);
-const dealt = (t, x, y) => [[t, x, y], ['hire', 'dealer']];
+const dealt = (t, x, y) => [[t, x, y, 'staffed'], ['hire', 'dealer']]; // flagged: while the table's room is closed, its dealer waits too
 // Laid out for the room plan: main floor first, then the Gold Room, Velvet Lounge and Showroom.
 export const BOT_ORDER = [...row('slot_machine', 14, 6, 1, 2), ['drink_bar', 15, 14], ['restroom', 19, 14], ...hires('janitor', 1), ...hires('guard', 1), ['atm', 22, 14],
   ...dealt('blackjack_table', 2, 17), ['cashier_cage', 21, 19], ...dealt('blackjack_table', 6, 17), ...dealt('blackjack_table', 14, 17), ...dealt('blackjack_table', 18, 17),
