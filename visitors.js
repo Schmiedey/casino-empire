@@ -2,6 +2,7 @@
 // conventions booked a day ahead that bring a crowd with one favourite game.
 // Screen only (visitorHooks.makeGuest is set by main.js), on its own dice, so the balance bot never sees it.
 import { GameState, ENTRANCE, CATALOG, ROOMS, roomAt, isUnlocked, earn, fmtMoney } from './state.js';
+import { claimCard } from './cards.js';
 import { announce } from './fx.js';
 import { chatter } from './chatter.js';
 import { sfx } from './sound.js';
@@ -134,7 +135,7 @@ export function visitorsHour() {
   if (c && c.accepted && s.day > c.day && h === 6) return visitorHooks.show(settleContract());
   if (c && !c.accepted && s.day >= c.day) st.contract = null;
   if (c && c.accepted && c.day === s.day && h === 9) visitorHooks.notify(`${c.name[0].toUpperCase() + c.name.slice(1)} arrive today. They love the ${CATALOG[c.game].name}.`, 'goal');
-  if (!st.contract && h === 10 && s.day - st.lastOffer >= 2 && s.stats.visits >= 60 && rnd() < 0.5) return visitorHooks.show(offerContract());
+  if (!st.contract && h === 10 && s.day - st.lastOffer >= 2 && s.stats.visits >= 60 && rnd() < 0.5 && claimCard()) return visitorHooks.show(offerContract());
   if (h >= 19 && h <= 22 && !celebOnFloor() && s.day - st.lastCeleb >= 2 && s.reputation >= 2.5 && rnd() < 0.22) {
     st.lastCeleb = s.day;
     const celeb = pickOf(CELEBS);

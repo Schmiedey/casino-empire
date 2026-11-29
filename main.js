@@ -15,7 +15,7 @@ import { tickEconomy, hourly, hooks, fire } from './economy.js';
 import { initHUD, updateHUD, toast, closeFlyout, syncAudioButtons } from './hud.js';
 import { inspHooks, initUI, openModal, closeModal, isModalOpen, refreshModal, refreshInspector, showBankrupt, showWin } from './ui.js';
 import { saveGame, clearSave } from './save.js';
-import { initTitle, titleProgress, titleError } from './title.js';
+import { initTitle, titleProgress } from './title.js';
 import { loadAssets, ensureSheet } from './assets.js';
 import { pickObject } from './art.js';
 import { pickPerson } from './guests.js';
@@ -365,15 +365,11 @@ function begin(restored) {
   toast(restored ? 'Welcome back. Your casino is just as you left it.' : 'The Boss is on the floor! Right-click to move, click to dress, or place games to grow your crowd.');
 }
 
-async function boot() {
-  try {
-    await loadAssets(titleProgress);
-  } catch (err) {
-    return titleError(`${err.message}. Check that the assets folder is next to index.html.`);
-  }
+function boot() {
+  const art = loadAssets(titleProgress); // the big sprite sheets come in while the player is on the title screen
   initUI(toast, syncUI);
   initHUD({ onTool: setTool, onSpeed: setSpeed, onModal: openModal });
-  initTitle(begin); // the title screen (title.js) picks the slot and difficulty, then calls begin
+  initTitle(begin, art); // the title screen (title.js) picks the slot and difficulty, waits for the art, then calls begin
   requestAnimationFrame(frame);
 }
 

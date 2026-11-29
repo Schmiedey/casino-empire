@@ -2,6 +2,7 @@
 // They only fire when a screen is wired up (storyHooks.show), so the headless balance bot never
 // sees them and the sweep numbers stay comparable.
 import { GameState, CATALOG, earn, fmtMoney, isGame } from './state.js';
+import { claimCard } from './cards.js';
 import { netWorth } from './goals.js';
 import { eventHooks } from './events.js';
 
@@ -114,6 +115,7 @@ export function storyHour() {
   }
   const hr = Math.floor(s.timeOfDay / 60);
   if (hr === 10) { // morning business: debts and consequences
+    if (f.loanDue && s.day === f.loanDue - 1) say('Chicago collects $55,000 at 10 AM tomorrow. Have it in the bankroll.', 'bad');
     if (f.loanDue && s.day >= f.loanDue) {
       earn(-55000, 'loan'); f.loanDue = null;
       if (s.cash < 0) { nudgeRep(-0.3); say('Your Chicago friends collected $55,000, and they were not polite about it.', 'bad'); }
@@ -125,7 +127,7 @@ export function storyHour() {
   if (!storyHooks.show || hr < 12 || hr > 22 || s.bankrupt) return;
   if (s.day - (st().last || 0) < 3 || Math.random() > 0.25) return;
   const id = Object.keys(BEATS).find(k => !st().seen[k] && BEATS[k].when(s));
-  if (!id) return;
+  if (!id || !claimCard()) return;
   st().seen[id] = s.day; st().last = s.day;
   storyHooks.show(BEATS[id].card());
 }

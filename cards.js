@@ -5,8 +5,19 @@ import { GameState } from './state.js';
 const queue = [];
 let open = false, resume = 1;
 
+// Cards stop the clock, so the systems that raise them share a budget: one choice card a game day, and none
+// within three hours of the last card of any kind. Urgent ones (a crisis) skip the daily count, not the gap.
+let lastTick = -1e9, budgetDay = 0, spent = 0;
+export function claimCard(urgent = false) {
+  if (budgetDay !== GameState.day) { budgetDay = GameState.day; spent = 0; }
+  if (open || Math.abs(GameState.tick - lastTick) < 180 || (!urgent && spent >= 1)) return false;
+  if (!urgent) spent++;
+  return true;
+}
+
 export function showCard({ title, kicker = '', body, choices = [{ label: 'Carry on' }] }) {
   queue.push({ title, kicker, body, choices });
+  lastTick = GameState.tick;
   if (!open) next();
 }
 

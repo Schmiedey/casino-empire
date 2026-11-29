@@ -48,7 +48,17 @@ function choose(id) {
 }
 
 // Hand over to the game. `restored` is true when a saved casino was loaded.
-function start(restored) { over = true; begin(restored); }
+// The menu is usable before the sprite sheets have arrived, so starting waits for them if it has to.
+let art = Promise.resolve();
+async function start(restored) {
+  over = true;
+  const gate = $('t-gate');
+  gate.textContent = 'Loading the casino…';
+  const slow = setTimeout(() => gate.classList.remove('hidden'), 150);
+  try { await art; } catch (err) { clearTimeout(slow); gate.classList.add('hidden'); return titleError(`${err.message}. Check that the assets folder is next to index.html.`); }
+  clearTimeout(slow);
+  begin(restored);
+}
 
 // ---- sub-screens --------------------------------------------------------------------------
 const head = title => `<div class="t-head"><h2>${title}</h2><button class="t-back" type="button" data-back>Back</button></div>`;
@@ -166,12 +176,13 @@ function onKey(e) {
   else if (k === 'enter' || k === ' ') { e.preventDefault(); choose(items[sel].id); }
 }
 
-// Called by main.js once the art is loaded. onBegin(restored) starts the game.
-export function initTitle(onBegin) {
+// Called by main.js at once; loading is the promise for the sprite sheets. onBegin(restored) starts the game.
+export function initTitle(onBegin, loading = Promise.resolve()) {
   begin = onBegin;
+  art = loading;
   const t = $('title');
   buildMenu();
-  $('t-load').classList.add('hidden');
+  art.then(() => $('t-load').classList.add('hidden'), () => {}); // the thin bar under the sign shows what is still coming in
   $('t-gate').textContent = touch ? 'Tap to start' : 'Press any key';
   $('t-gate').classList.remove('hidden');
   t.classList.remove('t-loading');

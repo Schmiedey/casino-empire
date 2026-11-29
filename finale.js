@@ -13,7 +13,11 @@ function rows() {
   ];
 }
 
-export const statsHTML = () => `<div class="finale-stats">${rows().map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}</div>`;
+// Where players can say what broke or bored them. Shown under the end-of-game stats and on the Settings page.
+const FEEDBACK_URL = 'https://github.com/Schmiedey/casino-empire/issues/new?title=Feedback%3A%20';
+export const feedbackHTML = () => `<p class="feedback">Something broken, confusing or not fun? <a href="${FEEDBACK_URL}" target="_blank" rel="noopener">Tell me on GitHub</a>. It takes a minute and shapes what gets built next.</p>`;
+
+export const statsHTML = () => `<div class="finale-stats">${rows().map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}</div>${feedbackHTML()}`;
 
 export function shareText(won) {
   const lines = rows().map(([k, v]) => `${k}: ${v}`).join('\n');

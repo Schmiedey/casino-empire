@@ -23,12 +23,13 @@ export function celebrate(gx, gy, amount = 60) {
 // A short shake that fades: main.js adds this to the camera for the frame it draws.
 export const shakeOffset = t => (shake > 0.01 ? { x: Math.sin(t * 61) * 5 * shake, y: Math.cos(t * 47) * 3 * shake } : { x: 0, y: 0 });
 
-// A table where a whale is playing for $500 or more a hand: a showdown.
+// A table where a whale is playing for $500 or more a hand: a showdown. One at a time, at the highest stakes
+// on the floor, so that it stays an event on a busy night instead of a label over every table.
 export function showdowns() {
   if (!spectacleHooks.on) return [];
-  const out = new Set();
-  for (const g of GameState.guests) if (g.whale && g.state === 'GAMBLING' && g.target && CATALOG[g.target.type].requiresDealer && betOf(g.target) >= 500) out.add(g.target);
-  return [...out];
+  let best = null;
+  for (const g of GameState.guests) if (g.whale && g.state === 'GAMBLING' && g.target && CATALOG[g.target.type].requiresDealer && betOf(g.target) >= 500 && (!best || betOf(g.target) > betOf(best))) best = g.target;
+  return best ? [best] : [];
 }
 
 // Every few sim ticks: onlookers near a showdown turn to watch.

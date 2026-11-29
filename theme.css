@@ -265,3 +265,7 @@ body.photo #rail, body.photo #left-col, body.photo #dock, body.photo #flyout, bo
 #flyout .theme-row button.active { border-color: var(--accent); color: var(--accent); }
 
 .speeds button:disabled { opacity: .3; cursor: default; background: transparent; }
+
+/* The feedback line under the end-of-game stats and on the Settings page. */
+.feedback { margin: 16px 0 0; font-size: 13px; line-height: 1.5; opacity: .85; }
+.feedback a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

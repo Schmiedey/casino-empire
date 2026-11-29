@@ -5,6 +5,7 @@ import { chatter } from './chatter.js';
 import { sfx } from './sound.js';
 
 export const vipHooks = { notify: () => {} }; // wired up by main.js (importing economy.js here would be circular)
+let lastFanfare = -1e9;
 const JP_CHANCE = 0.004, JP_CUT = 0.05, JP_MIN_BETS = 12; // chance per slot win; share of each slot loss; floor in bets
 const LOUNGE_RANGE = 7;
 const isSlot = o => o.type.includes('slot');
@@ -45,11 +46,14 @@ export function whaleArrives(whale, makeGuest) {
     g.leader = whale; g.cash *= 2.2; g.initialCash = g.cash; g.happiness += 8;
     crew.push(g);
   }
-  announce('HIGH ROLLER', 'A whale and entourage have arrived');
   GameState.stats.whales = (GameState.stats.whales || 0) + 1;
-  chatter('A whale just walked in, entourage in tow. Everyone wants a look.', 'good');
-  sfx('vip');
-  vipHooks.notify('A high roller has arrived with an entourage. Build a VIP corner (sofa + bar) near their table.');
+  if (Math.abs(GameState.tick - lastFanfare) >= 180) { // at four stars whales come in all evening: the fanfare plays at most once in three game hours
+    lastFanfare = GameState.tick;
+    announce('HIGH ROLLER', 'A whale and entourage have arrived');
+    chatter('A whale just walked in, entourage in tow. Everyone wants a look.', 'good');
+    sfx('vip');
+  }
+  if (GameState.stats.whales <= 3) vipHooks.notify('A high roller has arrived with an entourage. Build a VIP corner (sofa + bar) near their table.');
   return crew;
 }
 

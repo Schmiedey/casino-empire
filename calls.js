@@ -3,6 +3,7 @@
 // Screen only, like story beats: nothing fires unless callHooks.show is wired (main.js), and the
 // dice are the module's own, so the balance bot never sees any of it.
 import { GameState, CATALOG, earn, fmtMoney, removeObject, isGame } from './state.js';
+import { claimCard } from './cards.js';
 import { perform } from './bossact.js';
 import { nameOf } from './guests.js';
 import { chatter } from './chatter.js';
@@ -36,7 +37,7 @@ let pit = null;
 export function watchStreak(g, obj, won, bet) {
   g.streak = won ? (g.streak || 0) + 1 : 0;
   if (!callHooks.show || pit || !won || !CATALOG[obj.type].requiresDealer || bet < 50) return;
-  if (g.streak < (g.cheater ? 3 : 5) || GameState.tick - st().lastPit < 90) return;
+  if (g.streak < (g.cheater ? 3 : 5) || GameState.tick - st().lastPit < 360) return;
   st().lastPit = GameState.tick;
   const honestTell = rnd() < (g.cheater ? 0.25 : 0.75); // tells are right most of the time, not always
   pit = { g, obj, tell: pickOf(honestTell ? TELLS_HONEST : TELLS_CHEAT), until: performance.now() + 20000 };
@@ -207,12 +208,12 @@ export function callsHour() {
   for (const k in st().fx) if (st().fx[k] > 0) st().fx[k]--;
   if (!callHooks.show) return;
   const h = hourNow(), c = st();
-  if (h === 20 && c.rushDay !== s.day && s.guests.length >= 15) { c.rushDay = s.day; return callHooks.show(rushCard()); }
+  if (h === 20 && s.day - (c.rushDay || -9) >= 3 && s.guests.length >= 15 && claimCard()) { c.rushDay = s.day; return callHooks.show(rushCard()); }
   const follow = mobHour(s);
   if (follow) return callHooks.show(follow);
   if (s.day - c.lastCrisis < 4 || h < 11 || h > 23 || rnd() > 0.12) return;
   const options = Object.keys(CRISES).filter(k => CRISES[k].ok(s));
-  if (!options.length) return;
+  if (!options.length || !claimCard(true)) return;
   c.lastCrisis = s.day;
   sfx('siren');
   callHooks.show(CRISES[pickOf(options)].card());

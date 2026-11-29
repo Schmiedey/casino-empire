@@ -278,6 +278,7 @@ function updateGoalPanel() {
 const queue = [];
 let showing = false;
 export function toast(msg, tone = '') {
+  if (queue.some(q => q.msg === msg) || (showing && $('toast').textContent === msg)) return; // already up or waiting
   queue.push({ msg, tone });
   if (queue.length > 4) queue.shift();
   if (!showing) nextToast();

@@ -2,6 +2,7 @@
 // Each move is a card with answers. And you can strike first from the Finance page: send a heckler
 // to their lounge, or steal their headliner. Screen only (rivalHooks.show), on its own dice.
 import { GameState, earn, fmtMoney } from './state.js';
+import { claimCard } from './cards.js';
 import { rivalName } from './rival.js';
 import { chatter } from './chatter.js';
 import { sfx } from './sound.js';
@@ -63,7 +64,7 @@ export function rivalMovesHour() {
   if (f) for (const k in f) if (f[k] > 0) f[k]--;
   if (!rivalHooks.show || R().boughtOut) return;
   const s = GameState, h = Math.floor(s.timeOfDay / 60);
-  if (h !== 14 || s.day < 5 || s.day - (R().lastMove || 0) < 3 || rnd() > 0.5) return;
+  if (h !== 14 || s.day < 5 || s.day - (R().lastMove || 0) < 3 || rnd() > 0.5 || !claimCard()) return;
   R().lastMove = s.day;
   const keys = Object.keys(MOVES);
   sfx('card');

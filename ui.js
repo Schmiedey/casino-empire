@@ -15,7 +15,7 @@ import { canPlayYourself, minigameLabel } from './minigames.js';
 import { sfx, audioState, setVolume } from './sound.js';
 import { BOSS_ARCHETYPES } from './boss.js';
 import { PROMOS, buyPromo, canRenovate, renovate, renovateCost, RENOVATE_MAX } from './upgrades.js';
-import { statsHTML, shareText } from './finale.js';
+import { statsHTML, shareText, feedbackHTML } from './finale.js';
 
 const $ = id => document.getElementById(id);
 const money = fmtMoney;
@@ -127,7 +127,7 @@ function settingsHTML() {
     <p class="chart-cap" style="margin-top:18px">Your save</p>
     <p class="lede">Copy your casino to keep a backup or to move it to another browser, then paste it back here to import.</p>
     <textarea id="save-text" rows="5" spellcheck="false" placeholder="Paste a saved casino here to import it"></textarea>
-    <div class="foot"><span id="save-msg"></span><button id="save-export" class="ghost-btn">Copy save</button><button id="save-import" class="ghost-btn">Import</button></div>`;
+    <div class="foot"><span id="save-msg"></span><button id="save-export" class="ghost-btn">Copy save</button><button id="save-import" class="ghost-btn">Import</button></div>${feedbackHTML()}`;
 }
 
 let importArmed = false; // importing replaces the current casino, so it takes two clicks
@@ -193,10 +193,9 @@ function updateFinance() {
   const fig = (label, v, cls = '') => `<div><small>${label}</small><b class="${cls}">${money(v)}</b></div>`;
   $('fin-tiles').innerHTML = fig('Cash', GameState.cash, GameState.cash < 0 ? 'down' : '')
     + fig('Net, 24 hours', inc - exp, inc - exp >= 0 ? 'up' : 'down') + fig('Income', inc, 'up') + fig('Expenses', -exp, 'down');
-  $('fin-kinds').innerHTML = Object.keys(KIND_LABELS).map(k => {
-    const v = kinds[k] || 0;
-    return `<div><span>${KIND_LABELS[k]}</span><b class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${money(v)}</b></div>`;
-  }).join('');
+  const CORE = ['game', 'payout', 'drinks', 'upkeep', 'wages']; // always listed; the rest only once they have moved money
+  $('fin-kinds').innerHTML = Object.keys(KIND_LABELS).map(k => [k, kinds[k] || 0]).filter(([k, v]) => CORE.includes(k) || Math.round(v))
+    .map(([k, v]) => `<div><span>${KIND_LABELS[k]}</span><b class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${money(v)}</b></div>`).join('');
   const exits = GameState.stats.exits || {}, needs = GameState.stats.needs || {};
   const total = Object.values(exits).reduce((n, v) => n + v, 0);
   $('fin-exits').innerHTML = Object.keys(EXIT_LABELS).map(k => {
@@ -218,20 +217,20 @@ function drawChart(hours) {
     const y = mid - f * half;
     ctx.strokeStyle = f ? 'rgba(43,26,16,.2)' : 'rgba(43,26,16,.75)'; ctx.lineWidth = f ? 1 : 2;
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - 8, y); ctx.stroke();
-    ctx.fillStyle = 'rgba(43,26,16,.72)';
+    ctx.fillStyle = 'rgba(255,255,255,.6)';
     ctx.fillText((f < 0 ? '-' : '') + '$' + compact(Math.abs(f) * max), padL - 12, y + 8);
   }
   const slot = (W - padL - 8) / 24, bw = slot * 0.68;
   hours.forEach((h, i) => {
     const net = nets[i], x = padL + (24 - hours.length + i) * slot + (slot - bw) / 2, bh = Math.abs(net) / max * half;
-    ctx.fillStyle = net >= 0 ? '#1c6b45' : '#a32a20';
+    ctx.fillStyle = net >= 0 ? '#3fbf78' : '#e0606a';
     ctx.globalAlpha = h.label === 'now' ? 0.5 : 1;
     ctx.fillRect(x, net >= 0 ? mid - bh : mid, bw, Math.max(2, bh));
     ctx.globalAlpha = 1;
-    if (i % 4 === 0 || h.label === 'now') { ctx.fillStyle = 'rgba(43,26,16,.72)'; ctx.textAlign = 'center'; ctx.fillText(h.label, x + bw / 2, H - 10); }
+    if (i % 4 === 0 || h.label === 'now') { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.textAlign = 'center'; ctx.fillText(h.label, x + bw / 2, H - 10); }
   });
   if (hours.length === 1 && !hours[0].income && !hours[0].expense) {
-    ctx.fillStyle = 'rgba(43,26,16,.6)'; ctx.textAlign = 'center'; ctx.fillText('Your first hour of trading will appear here', W / 2, mid - 20);
+    ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.textAlign = 'center'; ctx.fillText('Your first hour of trading will appear here', W / 2, mid - 20);
   }
 }
 
