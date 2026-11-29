@@ -1,8 +1,11 @@
-// Player Avatar: customizable Casino Boss walking the floor in 1962 Las Vegas style.
+// Player Avatar: customizable Casino Boss walking the floor.
 import { Mover } from './entities.js';
 import { findPath, toNodes, walkable } from './pathfinding.js';
 import { GameState, GRID } from './state.js';
 import { sfx } from './sound.js';
+import { perform } from './bossact.js';
+
+export const bossHooks = { say: () => {} }; // set by main.js: a toast
 
 export const BOSS_ARCHETYPES = [
   { id: 'boss', name: 'The Casino Boss', role: 'Managing Partner', blurb: 'Tailored 3-piece charcoal suit, gold Albert watch chain, brass crest badge.' },
@@ -48,17 +51,36 @@ export class Boss extends Mover {
     this.sprite = sprite;
   }
 
-  walkTo(tx, ty) {
+  walkTo(tx, ty, quiet = false) {
+    if (!quiet) this.errand = null; // the player sent him somewhere else
     if (!walkable(tx, ty)) return false;
     const path = findPath(this.tx, this.ty, [{ x: tx, y: ty }]);
     if (!path || !path.length) return false;
     this.path = toNodes(path);
-    this.say('On my way', 'neutral', 1.6);
-    sfx('click');
+    if (!quiet) { this.say('On my way', 'neutral', 1.6); sfx('click'); }
     return true;
   }
 
+  // Walking over to a guest to do something for them (bossact.js); gives up after 40 minutes.
+  runErrand() {
+    const e = this.errand, g = e.guest;
+    if (g.dead || g.state === 'LEAVING' || ++e.ticks > 40) { this.errand = null; this.say('Lost them', 'neutral', 1.6); return; }
+    if (Math.hypot(g.x - this.x, g.y - this.y) < 1.7) {
+      this.path = [];
+      this.faceToward(g.x, g.y);
+      this.errand = null;
+      perform(g, e.act, bossHooks.say);
+      return;
+    }
+    if (!this.path.length || e.ticks % 3 === 0) {
+      const tx = Math.floor(g.x), ty = Math.floor(g.y);
+      const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].find(([dx, dy]) => walkable(tx + dx, ty + dy));
+      if (near) this.walkTo(tx + near[0], ty + near[1], true);
+    }
+  }
+
   tickSim() {
+    if (this.errand) this.runErrand();
     if ((this.auraTimer += 0.5) < 2) return;
     this.auraTimer = 0;
 

@@ -1,6 +1,10 @@
 // Top rail, chip dock, build tray, goal plaque and toasts (DOM overlay).
+import { quietHours } from './events.js';
+import { THEMES, decorUnlocked, restyle, themeRowsHTML } from './themes.js';
 import { nextStep } from './tutorial.js';
-import { CATALOG, CATEGORIES, STAFF_TYPES, RESEARCH, GameState, FLOOR_STEPS, nextWing, fmtMoney, fmtTime, isUnlocked } from './state.js';
+import { ACTS, bookAct } from './roomitems.js';
+import { ownsMany } from './chain.js';
+import { CATALOG, CATEGORIES, STAFF_TYPES, RESEARCH, GameState, ROOMS, PROPERTY, roomOpen, nextWing, fmtMoney, fmtTime, isUnlocked } from './state.js';
 import { hire, fire, wageOf, creditLimit, expandFloor } from './economy.js';
 import { crowdSlot, eventNow, crowdNow } from './events.js';
 import { currentGoal, currentLicense } from './goals.js';
@@ -13,7 +17,7 @@ let onTool = () => {};
 let onSpeed = () => {};
 let onModal = () => {};
 
-const CHIP_COLORS = { build: '#7b1a22', games: '#14603f', amenities: '#1b4a86', staff: '#26211f', wardrobe: '#5c1320', finance: '#8c6420', research: '#552a78', goals: '#a23a18' };
+const CHIP_COLORS = { build: '#7b1a22', games: '#14603f', amenities: '#1b4a86', rooms: '#6a2440', staff: '#26211f', wardrobe: '#5c1320', finance: '#8c6420', research: '#552a78', goals: '#a23a18' };
 
 export function initHUD(handlers) {
   ({ onTool, onSpeed, onModal } = handlers);
@@ -28,6 +32,8 @@ export function initHUD(handlers) {
   });
   $('expand').addEventListener('click', buyWing);
   $('goal').addEventListener('click', () => { sfx('click'); onModal('goals'); });
+  $('marquee').addEventListener('click', () => { sfx('click'); onModal('finance'); }); // peek into the vault
+  $('prop-pill').addEventListener('click', () => { sfx('click'); onModal('chain'); });
   $('speeds').addEventListener('click', e => {
     const b = e.target.closest('[data-speed]');
     if (b) { sfx('click'); onSpeed(Number(b.dataset.speed)); }
@@ -44,6 +50,21 @@ export function initHUD(handlers) {
       const res = hire(h.dataset.hire);
       if (!res.ok) { toast(res.reason, 'bad'); sfx('error'); } else sfx('place');
       renderFlyout(); updateHUD();
+      return;
+    }
+    const th = e.target.closest('[data-theme]');
+    if (th) {
+      const res = restyle(th.dataset.room, th.dataset.theme);
+      if (!res.ok) { toast(res.reason, 'bad'); sfx('error'); } else { sfx('place'); toast(`The room is now ${THEMES[th.dataset.theme].name}. Its decor is in Build.`, 'good'); }
+      renderFlyout(); updateHUD();
+      return;
+    }
+    const a = e.target.closest('[data-act]');
+    if (a) {
+      const res = bookAct(a.dataset.act);
+      if (!res.ok) { toast(res.reason, 'bad'); sfx('error'); }
+      else { sfx('cash'); toast(GameState.act ? `${ACTS[GameState.act].name} is booked. The fee is paid each night at 8 PM.` : 'The stage is dark for now.', 'good'); }
+      renderFlyout();
       return;
     }
     const f = e.target.closest('[data-fire]');
@@ -75,8 +96,8 @@ function toggleCat(id) {
 export function closeFlyout() { openCat = null; renderFlyout(); }
 
 function card(id) {
-  const d = CATALOG[id], locked = !isUnlocked(id);
-  const lockMsg = locked ? `Research ${RESEARCH[d.research].name} first` : '';
+  const d = CATALOG[id], themeLocked = d.theme && !decorUnlocked(id), locked = !isUnlocked(id) || themeLocked;
+  const lockMsg = themeLocked ? `Restyle a room as ${THEMES[d.theme].name} first` : locked ? `Research ${RESEARCH[d.research].name} first` : '';
   return `<button class="row ${locked ? 'locked' : ''}" data-tool="${id}" data-cost="${d.cost}" ${locked ? `data-locked="${lockMsg}"` : ''}>
     <img src="${thumb('props', `${id}_0`)}" alt="">
     <div><b>${d.name}</b><small>${locked ? lockMsg : d.blurb}</small></div>
@@ -84,8 +105,9 @@ function card(id) {
 }
 
 function staffHTML() {
-  const cards = Object.entries(STAFF_TYPES).map(([role, t]) => `<button class="row" data-hire="${role}" data-cost="${t.hire}">
-    <img src="${thumb('people', `${role}_se_idle0`)}" alt="">
+  const shown = t => (t.chainOnly ? ownsMany() : t.forItems ? Object.values(CATALOG).some(d => d.staffRole && ROOMS.some(r => r.id === d.room && roomOpen(r))) : true);
+  const cards = Object.entries(STAFF_TYPES).filter(([, t]) => shown(t)).map(([role, t]) => `<button class="row" data-hire="${role}" data-cost="${t.hire}">
+    <img src="${thumb('people', `${role === 'manager' ? 'mogul' : role}_se_idle0`)}" alt="">
     <div><b>Hire ${t.name.toLowerCase()}</b><small>${t.blurb}, ${fmtMoney(wageOf(role))} an hour</small></div>
     <span class="price">${fmtMoney(t.hire)}</span></button>`).join('');
   const roster = GameState.staff.map(s => `<div class="who">
@@ -94,22 +116,43 @@ function staffHTML() {
   return `${cards}<div class="staff-roster"><p>${GameState.staff.length ? `On the payroll: ${GameState.staff.length}` : 'Nobody on the payroll yet'}</p>${roster}</div>`;
 }
 
+// Items that only fit one room, grouped by room, plus the Showroom's stage bookings.
+function roomsHTML() {
+  let html = '';
+  for (const r of ROOMS) {
+    const ids = Object.keys(CATALOG).filter(id => CATALOG[id].room === r.id);
+    if (!ids.length) continue;
+    html += `<p class="fly-head">${r.name}</p>`;
+    if (!roomOpen(r)) { html += `<p class="fly-note">Open the ${r.name} (${fmtMoney(r.cost)}) for ${ids.map(id => CATALOG[id].name).join(', ')}.</p>`; continue; }
+    html += ids.map(card).join('') + themeRowsHTML(r);
+    if (r.id === 'showroom') {
+      html += `<p class="fly-head">Stage acts <small>one booked at a time, paid each night</small></p>`;
+      html += Object.entries(ACTS).map(([id, a]) => `<button class="row ${GameState.act === id ? 'active' : ''}" data-act="${GameState.act === id ? '' : id}">
+        <img src="${thumb('props', `act_${id}_0`)}" alt="">
+        <div><b>${a.name}${GameState.act === id ? ' (booked, click to cancel)' : ''}</b><small>${a.blurb}. Show crowd x${a.mult}${a.minRep ? `, needs ${a.minRep} stars` : ''}</small></div>
+        <span class="price">${fmtMoney(a.fee)}/night</span></button>`).join('');
+    }
+  }
+  return html;
+}
+
 function renderFlyout() {
   const fly = $('flyout');
   document.querySelectorAll('.chip').forEach(b => b.classList.toggle('active', b.dataset.cat === openCat));
   if (!openCat) { fly.classList.add('hidden'); return; }
   let html = '';
   if (openCat === 'staff') html = staffHTML();
+  else if (openCat === 'rooms') html = roomsHTML();
   else {
     if (openCat === 'build') {
       const wing = nextWing(); // also here because the goal column is hidden on small screens
       if (wing) html += `<button class="row" data-expand data-cost="${wing.cost}"><img src="${thumb('props', 'decor_plant_0')}" alt="">
-        <div><b>Open the next wing</b><small>${wing.w - FLOOR_STEPS[GameState.floorLevel].w} more columns of floor to build on</small></div>
+        <div><b>Open the ${wing.name}</b><small>${wing.blurb}</small></div>
         <span class="price">${fmtMoney(wing.cost)}</span></button>`;
       html += `<button class="row" data-tool="demolish"><img src="${thumb('props', 'trash_cup_0')}" alt="">
         <div><b>Demolish</b><small>Click anything you own for a 50% refund</small></div></button>`;
     }
-    html += Object.keys(CATALOG).filter(id => CATALOG[id].cat === openCat).map(card).join('');
+    html += Object.keys(CATALOG).filter(id => CATALOG[id].cat === openCat && !CATALOG[id].room).map(card).join('');
   }
   fly.innerHTML = html;
   fly.classList.remove('hidden');
@@ -158,7 +201,10 @@ export function updateHUD() {
   if (hasSlots) $('jackpot-amt').textContent = fmtMoney(Math.max(0, s.jackpotPool || 0));
   updateGoalPanel();
   updateAlert();
-  document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('active', Number(b.dataset.speed) === s.tickSpeed));
+  $('prop-pill').classList.toggle('hidden', !ownsMany());
+  $('prop-name').textContent = PROPERTY.short;
+  document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('active', Number(b.dataset.speed) === s.tickSpeed && !$('btn-skip').classList.contains('active')));
+  $('btn-skip').disabled = !quietHours() && !$('btn-skip').classList.contains('active');
   document.querySelectorAll('#flyout [data-tool], #flyout [data-hire]').forEach(b => {
     b.classList.toggle('active', b.dataset.tool === s.selectedTool);
     b.classList.toggle('poor', b.dataset.cost !== undefined && Number(b.dataset.cost) > s.cash);
@@ -166,7 +212,7 @@ export function updateHUD() {
   const chip = $('toolchip'), t = s.selectedTool;
   document.body.classList.toggle('placing', !!t && t !== 'demolish');
   chip.classList.toggle('hidden', !t);
-  if (t) chip.textContent = t === 'demolish' ? 'Demolishing. Esc to stop.' : `Placing ${CATALOG[t].name}. R to rotate, Esc to stop.`;
+  if (t) chip.textContent = t === 'demolish' ? 'Demolishing. Esc to stop.' : `${s.moving ? 'Moving' : 'Placing'} ${CATALOG[t].name}. R to rotate, Esc to ${s.moving ? 'put it back' : 'stop'}.`;
 }
 
 const TRASH_ALERT = 8;
@@ -198,7 +244,7 @@ function updateHint() {
 
 function buyWing() {
   const wing = nextWing(), res = expandFloor();
-  if (res.ok) { sfx('cash'); toast(`You opened a new wing of the floor for ${fmtMoney(wing.cost)}.`, 'goal'); if (openCat === 'build') renderFlyout(); else updateHUD(); }
+  if (res.ok) { sfx('cash'); toast(`The ${wing.name} is open. ${wing.blurb}.`, 'goal'); if (openCat === 'build') renderFlyout(); else updateHUD(); }
   else { sfx('error'); toast(res.reason, 'bad'); }
 }
 
@@ -207,8 +253,8 @@ function updateExpand() {
   btn.classList.toggle('hidden', !wing);
   if (!wing) return;
   btn.classList.toggle('poor', GameState.cash < wing.cost);
-  btn.innerHTML = `Open the next wing, ${fmtMoney(wing.cost)}<small>${wing.w - FLOOR_STEPS[GameState.floorLevel].w} more columns of floor</small>`;
-  btn.title = 'Unlocks more of the casino floor to build on.';
+  btn.innerHTML = `Open the ${wing.name}, ${fmtMoney(wing.cost)}<small>${wing.blurb}</small>`;
+  btn.title = `Unlocks the ${wing.name} to build in.`;
 }
 
 function updateGoalPanel() {

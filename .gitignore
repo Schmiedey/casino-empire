@@ -4,3 +4,4 @@ node_modules/
 dist/
 tools/out-sweep.json
 .playwright-mcp/
+__pycache__/

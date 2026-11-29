@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Casino Empire</title>
-<meta name="description" content="Build a Las Vegas casino in 1962. Place games, hire staff, keep guests happy and work up from a provisional permit to a casino empire.">
+<meta name="description" content="Build a bright modern Las Vegas casino. Place games, hire staff, keep guests happy and work up from a provisional permit to a casino empire.">
 <meta name="theme-color" content="#1a0d08">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Casino Empire">
-<meta property="og:description" content="An isometric casino tycoon set in 1962 Las Vegas. Build the floor, run the house, earn every license.">
+<meta property="og:description" content="An isometric casino tycoon on the Las Vegas Strip. Build the floor, run the house, earn every license.">
 <meta property="og:url" content="https://schmiedey.github.io/casino-empire/">
 <meta property="og:image" content="https://schmiedey.github.io/casino-empire/og.jpg">
 <meta property="og:image:width" content="1440">
@@ -17,8 +17,10 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Limelight&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="title.css">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -29,11 +31,13 @@
   <header id="rail">
     <div class="rail-group">
       <div id="date" class="plate"></div>
+      <button id="prop-pill" class="plate hidden" title="Switch casinos"><svg class="glyph" viewBox="0 0 16 16"><path d="M2 14V6l4-3 4 3v8zM10 14V8h4v6z"/></svg><span id="prop-name"></span></button>
       <div id="speeds" class="speeds" role="group" aria-label="Game speed">
         <button data-speed="0" title="Pause (Space)" aria-label="Pause"><svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
         <button data-speed="1" title="Normal speed (1)" aria-label="Normal speed"><svg viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z"/></svg></button>
         <button data-speed="2" title="Fast (2)" aria-label="Fast"><svg viewBox="0 0 16 16"><path d="M2 3l6 5-6 5zM8 3l6 5-6 5z"/></svg></button>
         <button data-speed="4" title="Fastest (3)" aria-label="Fastest"><svg viewBox="0 0 16 16"><path d="M0 3l5 5-5 5zM5.500 3l5 5-5 5zM11 3l5 5-5 5z"/></svg></button>
+        <button id="btn-skip" title="Skip the quiet hours to noon (4)" aria-label="Skip the quiet hours"><svg viewBox="0 0 16 16"><path d="M1 3l6 5-6 5zM7 3l6 5-6 5zM13 3h2v10h-2z"/></svg></button>
       </div>
     </div>
 
@@ -47,6 +51,7 @@
       <div class="plate" title="Guests on the floor"><svg class="glyph" viewBox="0 0 16 16"><circle cx="8" cy="4.500" r="3"/><path d="M2 15c0-4 2.500-6 6-6s6 2 6 6z"/></svg><span id="guests">0</span></div>
       <div class="plate" id="stars-wrap"><span id="stars" class="stars">★★★★★</span></div>
       <button id="btn-sound" class="icon-btn" title="Sound effects (M)" aria-label="Sound effects"><svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z"/><path class="wave" d="M11 5.500c1.300 1.500 1.300 3.500 0 5M13 3.500c2.300 2.700 2.300 6.300 0 9" fill="none" stroke="currentColor" stroke-width="1.400"/></svg></button>
+      <button id="btn-photo" class="icon-btn" title="Photo mode (P)" aria-label="Photo mode"><svg viewBox="0 0 16 16"><path d="M2 5h3l1.5-2h3L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.4" fill="#000" opacity=".55"/></svg></button>
       <button id="btn-music" class="icon-btn" title="Music" aria-label="Music"><svg viewBox="0 0 16 16"><path d="M6 12.500a2 2 0 11-1-1.700V3l8-1.500v9a2 2 0 11-1-1.700V4.200L6 5.300z"/></svg></button>
     </div>
   </header>
@@ -62,6 +67,7 @@
     <button id="rotate-btn" aria-label="Rotate (R)">Rotate</button>
     <button id="expand" class="hidden"></button>
     <div id="event" class="hidden"></div>
+    <div id="contract" class="hidden"></div>
     <div id="toolchip" class="hidden"></div>
   </div>
 
@@ -80,25 +86,28 @@
   <div id="modal" class="hidden"><div id="modal-box" role="dialog" aria-modal="true"></div></div>
 </div>
 
-<section id="title">
-  <div id="title-art"></div>
-  <div id="title-body">
-    <h1>Casino<br>Empire</h1>
-    <p>Las Vegas, 1962. You have $50,000 and an empty room off the Strip.</p>
-    <div id="title-menu" class="hidden">
-      <button id="btn-continue" class="big hidden">Continue</button>
-      <div id="diff-pick" role="radiogroup" aria-label="Difficulty">
-        <button data-diff="easy" role="radio">Easygoing</button>
-        <button data-diff="standard" role="radio" class="on">Standard</button>
-        <button data-diff="hard" role="radio">High Stakes</button>
-        <small id="diff-blurb"></small>
-      </div>
-      <button id="btn-new" class="big">Open a new casino</button>
-      <a href="tools/models.html" class="big alt" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">View Player Models &amp; Wardrobe</a>
-    </div>
-    <div id="title-load"><span id="title-bar"></span></div>
-    <div id="title-error" class="hidden"></div>
+<section id="title" class="t-loading">
+  <div id="t-art" aria-hidden="true">
+    <div class="t-key"></div>
+    <div class="t-scrim"></div>
   </div>
+  <div id="t-col">
+    <h1 id="t-logo" aria-label="Casino Empire">
+      <img class="off" src="assets/logo_off.webp" alt="" width="1200" height="667">
+      <img class="on top" src="assets/logo_on_a.webp" alt="" width="1200" height="667">
+      <img class="on low a" src="assets/logo_on_a.webp" alt="" width="1200" height="667">
+      <img class="on low b" src="assets/logo_on_b.webp" alt="" width="1200" height="667">
+    </h1>
+    <div id="t-load"><span id="title-bar"></span></div>
+    <p id="t-gate" class="hidden"></p>
+    <nav id="t-menu" aria-label="Main menu" hidden></nav>
+    <p id="title-error" class="hidden"></p>
+  </div>
+  <div id="t-panel" role="dialog" aria-modal="false" hidden></div>
+  <footer id="t-foot">
+    <span id="t-keys"><kbd>↑</kbd><kbd>↓</kbd> Choose <kbd>Enter</kbd> Select <kbd>Esc</kbd> Back</span>
+    <button id="t-full" type="button"><kbd>F</kbd> Full screen</button>
+  </footer>
 </section>
 
 <script type="module" src="main.js"></script>

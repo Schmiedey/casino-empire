@@ -1,11 +1,25 @@
 // Casino Empire - constants, catalog and game state.
+import { PROPERTIES } from './properties.js';
 export const TILE_W = 64;
 export const TILE_H = 32;
-export const GRID = 24;
-// The room is baked at full size; players open it up in wings, front to back, as the casino grows.
-export const FLOOR_STEPS = [{ w: 12 }, { w: 16, cost: 30000 }, { w: 20, cost: 75000 }, { w: 24, cost: 150000 }];
+// The casino on screen. Every property (properties.js) has its own grid, rooms, doorways and front doors;
+// useProperty swaps them. These are live bindings, so importers always see the current casino.
+export let PROPERTY_ID, PROPERTY, GRID, ROOMS, STAGE, ENTRANCE, SIDEWALK_Y;
+let BLOCKS, DOOR_STEPS, DOOR_TILES, occ;
+const doorKey = (a, b, c, d) => `${a},${b},${c},${d}`;
+export function useProperty(id) {
+  const p = PROPERTIES[id];
+  PROPERTY_ID = id; PROPERTY = p;
+  GRID = p.grid; ROOMS = p.rooms; STAGE = p.stage; BLOCKS = p.blocks; ENTRANCE = p.entrance;
+  SIDEWALK_Y = GRID + 1.1; // where people walk outside, in tile units
+  // Doorways: pairs of tiles either side of a partition that people may step between.
+  DOOR_STEPS = new Set(p.doors.flatMap(([a, b, c, d]) => [doorKey(a, b, c, d), doorKey(c, d, a, b)]));
+  DOOR_TILES = new Set(p.doors.flatMap(([a, b, c, d]) => [`${a},${b}`, `${c},${d}`]));
+  occ = Array.from({ length: GRID }, () => Array(GRID).fill(null));
+}
+useProperty('empire');
+export const PROPERTIES_OK = id => !!PROPERTIES[id];
 export const WALL_H = 94;
-export const ENTRANCE = { x: 0, y: 12 };
 export const MIN_PER_TICK = 1; // 1 tick = 1 game minute
 export const TICKS_PER_HOUR = 60 / MIN_PER_TICK;
 
@@ -25,12 +39,42 @@ export const CATALOG = {
   restroom: { name: 'Restroom', cat: 'amenities', w: 2, h: 2, cost: 2500, upkeep: 15, capacity: 2, height: 44, base: '#1f6f6a', accent: '#6dffe0', blurb: 'Resets bladder' },
   decor_plant: { name: 'Potted Plant', cat: 'build', w: 1, h: 1, cost: 250, upkeep: 0, appeal: 1, height: 30, base: '#6b3f1e', accent: '#4cd964', blurb: 'Boosts nearby appeal' },
   lounge_sofa: { name: 'Lounge Sofa', cat: 'build', w: 2, h: 1, cost: 600, upkeep: 0, appeal: 2, height: 12, base: '#8a1c3c', accent: '#ff7aa2', blurb: 'Boosts nearby appeal' },
+  // Room items: only placeable in their room (roomitems.js runs them). They show under Rooms in the dock.
+  craps_table: { name: 'Craps Table', cat: 'games', room: 'main', w: 2, h: 3, cost: 9000, upkeep: 60, capacity: 8, requiresDealer: true, bet: 60, houseEdge: 0.03, playTicks: 6, blurb: 'Dealer. 8 seats; hot streaks draw a crowd' },
+  big_wheel: { name: 'Big Six Wheel', cat: 'games', room: 'main', w: 2, h: 2, cost: 6000, upkeep: 35, capacity: 6, requiresDealer: true, bet: 25, houseEdge: 0.11, playTicks: 5, blurb: 'Dealer. $25 spins tourists love' },
+  salon_table: { name: 'Private Salon', cat: 'games', room: 'gold', w: 2, h: 2, cost: 40000, upkeep: 200, capacity: 4, requiresDealer: true, vipOnly: true, bet: 2500, houseEdge: 0.035, playTicks: 12, blurb: 'Dealer. $2,500 hands, whales and high rollers only' },
+  cigar_bar: { name: 'Cigar Bar', cat: 'amenities', room: 'gold', w: 2, h: 1, cost: 6000, upkeep: 30, capacity: 3, price: 80, blurb: 'Whales drink here, happier and staying longer' },
+  champagne_tower: { name: 'Champagne Tower', cat: 'build', room: 'gold', w: 1, h: 1, cost: 2500, upkeep: 0, appeal: 3, radius: 9, blurb: 'Big appeal over a wide radius' },
+  piano_bar: { name: 'Piano Bar', cat: 'amenities', room: 'lounge', w: 2, h: 2, cost: 9000, upkeep: 40, capacity: 4, price: 30, requiresDealer: true, staffRole: 'entertainer', blurb: 'Needs a pianist. Calms everyone nearby, earns tips' },
+  cocktail_booth: { name: 'Cocktail Booth', cat: 'amenities', room: 'lounge', w: 2, h: 2, cost: 3500, upkeep: 15, capacity: 4, price: 40, blurb: 'Guests sit, drink and shake off a bad run' },
+  jukebox: { name: 'Jukebox', cat: 'build', room: 'lounge', w: 1, h: 1, cost: 1200, upkeep: 0, appeal: 2, blurb: 'Boosts nearby appeal' },
+  theatre_seats: { name: 'Theatre Seats', cat: 'amenities', room: 'showroom', w: 2, h: 1, cost: 2000, upkeep: 5, capacity: 4, price: 40, blurb: '$40 tickets during the late show' },
+  supper_booth: { name: 'Supper Booth', cat: 'amenities', room: 'showroom', w: 2, h: 2, cost: 5000, upkeep: 30, capacity: 4, price: 60, blurb: '$60 dinners in the evening; guests stay longer' },
+  // Theme decor (themes.js): unlocked by restyling a room in that theme
+  tiki_statue: { name: 'Tiki Statue', cat: 'build', theme: 'tiki', w: 1, h: 1, cost: 1500, upkeep: 0, appeal: 3, blurb: 'Carved tiki with torches' },
+  atomic_lamp: { name: 'Atomic Lamp', cat: 'build', theme: 'space', w: 1, h: 1, cost: 1500, upkeep: 0, appeal: 3, blurb: 'A starburst lamp from the future' },
+  deco_fountain: { name: 'Deco Fountain', cat: 'build', theme: 'deco', w: 1, h: 1, cost: 1500, upkeep: 0, appeal: 3, blurb: 'Tiered black and gold fountain' },
+  // The Oasis
+  ticket_window: { name: 'Ticket Window', cat: 'games', room: 'sportsbook', w: 2, h: 1, cost: 12000, upkeep: 50, capacity: 4, requiresDealer: true, bet: 50, houseEdge: 0.045, playTicks: 15, blurb: 'A clerk (dealer) sells $50 race tickets' },
+  bet_board: { name: 'Tote Board', cat: 'build', room: 'sportsbook', w: 3, h: 1, cost: 8000, upkeep: 10, appeal: 4, radius: 8, blurb: 'Odds for the hourly race: bettors cheer or groan together' },
+  cabana: { name: 'Cabana', cat: 'amenities', room: 'pool', w: 2, h: 2, cost: 15000, upkeep: 40, capacity: 2, price: 150, blurb: '$150 rentals by day; big spenders stay longer' },
+  pool_bar: { name: 'Poolside Bar', cat: 'amenities', room: 'pool', w: 2, h: 1, cost: 5000, upkeep: 25, capacity: 4, price: 30, blurb: 'Cold drinks by the water' },
+  lounge_chair: { name: 'Lounge Chairs', cat: 'build', room: 'pool', w: 1, h: 1, cost: 400, upkeep: 0, appeal: 2, blurb: 'Boosts nearby appeal' },
+  // The Grand Meridian
+  front_desk: { name: 'Front Desk', cat: 'amenities', room: 'lobby', w: 2, h: 1, cost: 20000, upkeep: 80, capacity: 3, price: 120, blurb: '$120 rooms: hotel guests stay hours longer' },
+  bell_cart: { name: 'Bell Cart', cat: 'build', room: 'lobby', w: 1, h: 1, cost: 800, upkeep: 0, appeal: 2, blurb: 'Boosts nearby appeal' },
+  dj_booth: { name: 'DJ Booth', cat: 'amenities', room: 'club', w: 2, h: 1, cost: 15000, upkeep: 50, capacity: 0, requiresDealer: true, staffRole: 'entertainer', blurb: 'Needs an entertainer. Opens the dance floor after 10 PM' },
+  dance_floor: { name: 'Dance Floor', cat: 'amenities', room: 'club', w: 2, h: 2, cost: 10000, upkeep: 30, capacity: 6, price: 0, blurb: 'Free, after 10 PM with a DJ: guests dance, then get thirsty' },
+  bottle_table: { name: 'Bottle Service', cat: 'amenities', room: 'club', w: 2, h: 2, cost: 25000, upkeep: 60, capacity: 4, price: 500, blurb: '$500 tables for whales after 10 PM' },
+  penthouse_baccarat: { name: 'Penthouse Baccarat', cat: 'games', room: 'penthouse', w: 2, h: 3, cost: 80000, upkeep: 400, capacity: 7, requiresDealer: true, vipOnly: true, bet: 5000, houseEdge: 0.035, playTicks: 12, blurb: 'Dealer. $5,000 hands for the biggest whales' },
 };
 
 export const STAFF_TYPES = {
   dealer: { name: 'Dealer', hire: 800, wage: 20, blurb: 'Runs one table game' },
   guard: { name: 'Security Guard', hire: 600, wage: 15, blurb: 'Calms tilt, catches cheaters' },
   janitor: { name: 'Janitor', hire: 400, wage: 10, blurb: 'Cleans trash and spills' },
+  entertainer: { name: 'Entertainer', hire: 700, wage: 25, blurb: 'Plays a piano bar or spins at a DJ booth', forItems: true },
+  manager: { name: 'General Manager', hire: 5000, wage: 60, blurb: 'Runs this casino while you are at another: 90% of its takings, steady stars', chainOnly: true, unique: true },
 };
 
 export const RESEARCH = {
@@ -48,6 +92,7 @@ export const CATEGORIES = [
   { id: 'build', label: 'Build', icon: '🧱' },
   { id: 'games', label: 'Games', icon: '🎰' },
   { id: 'amenities', label: 'Amenities', icon: '🍸' },
+  { id: 'rooms', label: 'Rooms', icon: '' },
   { id: 'staff', label: 'Staff', icon: '🧑‍💼' },
   { id: 'wardrobe', label: 'Wardrobe', icon: '🎩' },
   { id: 'finance', label: 'Finance', icon: '💰' },
@@ -78,9 +123,10 @@ export const GameState = {
   day: 1,
   timeOfDay: 9 * 60, // minutes since midnight
   gridSize: GRID,
-  floorLevel: 0, // index into FLOOR_STEPS
+  floorLevel: 0, // rooms open so far: index into ROOMS
   selectedTool: null, // null | 'demolish' | catalog id
   selectedObject: null, // object open in the inspector
+  selectedGuest: null, // guest open in the guest card (guestcard.js)
   rotation: 0,
   objects: [],
   guests: [],
@@ -96,26 +142,49 @@ export const GameState = {
   promo: null, // running promotion: { id, hoursLeft } (upgrades.js)
   event: null, // running timed event: { id, hoursLeft }
   stats: { visits: 0, caught: 0 },
+  regulars: [], // named returning guests (persona.js)
+  story: { seen: {}, flags: {} },
+  act: null, // stage act booked in the Showroom (roomitems.js ACTS)
+  chain: null, // other casinos owned (chain.js); null until the second one is bought // story beats and their consequences (story.js)
+  rival: null, // the casino across the Strip (rival.js)
+  dayStart: null, // snapshot for the end-of-night card (nightly.js)
   tick: 0,
   bankrupt: false,
 };
 
 let nextId = 1;
-const occ = Array.from({ length: GRID }, () => Array(GRID).fill(null));
 
 export const footprint = (def, rot) => (rot % 2 ? { w: def.h, h: def.w } : { w: def.w, h: def.h });
-export const floorWidth = () => FLOOR_STEPS[GameState.floorLevel].w;
-export const nextWing = () => FLOOR_STEPS[GameState.floorLevel + 1] || null;
-// Saves from before wings existed may have built anywhere, so open whatever they already use.
-export function fitFloorToObjects() {
-  while (nextWing() && GameState.objects.some(o => o.x + o.w > floorWidth())) GameState.floorLevel++;
+export const roomAt = (x, y) => ROOMS.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null;
+export const roomOpen = r => !!r && ROOMS.indexOf(r) <= GameState.floorLevel;
+const blockAt = (x, y) => BLOCKS.find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+export const onStage = (x, y) => !!blockAt(x, y); // the stage, the pool or a DJ riser: drawn in the bake, never walked on
+export const tileOpen = (x, y) => roomOpen(roomAt(x, y)) && !onStage(x, y);
+// An orthogonal step is fine inside one room, and between rooms only through a doorway.
+export const canStep = (x1, y1, x2, y2) => roomAt(x1, y1) === roomAt(x2, y2) || DOOR_STEPS.has(doorKey(x1, y1, x2, y2));
+export const nextWing = () => ROOMS[GameState.floorLevel + 1] || null;
+export const randomOpenTile = () => {
+  for (let i = 0; i < 40; i++) { const x = Math.floor(Math.random() * GRID), y = Math.floor(Math.random() * GRID); if (tileOpen(x, y)) return { x, y }; }
+  return { x: ENTRANCE.x, y: ENTRANCE.y };
+};
+const tilesOf = o => { const t = []; for (let x = o.x; x < o.x + o.w; x++) for (let y = o.y; y < o.y + o.h; y++) t.push([x, y]); return t; };
+// Old saves (column wings, side entrance) may have objects the new floor plan cannot hold.
+// Open rooms until everything fits, then refund in full whatever straddles a wall or blocks a door.
+// Saves from before rooms (legacy) keep as many rooms as they bought wings, and get refunds instead.
+export function fitFloorToObjects(legacy = false) {
+  while (!legacy && nextWing() && GameState.objects.some(o => tilesOf(o).some(([x, y]) => !roomOpen(roomAt(x, y))))) GameState.floorLevel++;
+  const bad = GameState.objects.filter(o => tilesOf(o).some(([x, y]) => !roomOpen(roomAt(x, y)) || onStage(x, y) || isReserved(x, y) || roomAt(x, y) !== roomAt(o.x, o.y)));
+  for (const o of bad) removeObject(o, 1);
+  return bad.length;
 }
 
-export const isReserved = (x, y) => y === ENTRANCE.y && x <= 2; // keep the entrance walkway clear
+// Keep the walkway inside the doors and every doorway clear.
+export const isReserved = (x, y) => (x === ENTRANCE.x && y >= ENTRANCE.y - 2) || DOOR_TILES.has(`${x},${y}`);
 export const objectAt = (x, y) => (x >= 0 && y >= 0 && x < GRID && y < GRID ? occ[x][y] : null);
 export const isGame = o => CATALOG[o.type].cat === 'games';
 export const isUnlocked = id => !CATALOG[id].research || !!GameState.research.done[CATALOG[id].research];
 export const hasDealer = o => !!(o.dealer && o.dealer.atPost);
+export const postRole = o => CATALOG[o.type].staffRole || 'dealer'; // who works an object that needs staff
 export const betOf = o => o.bet ?? CATALOG[o.type].bet;
 export const edgeOf = o => o.houseEdge ?? CATALOG[o.type].houseEdge;
 
@@ -132,8 +201,11 @@ export function checkPlacement(id, ax, ay, rot) {
   for (let x = ax; x < ax + fp.w && !reason; x++) {
     for (let y = ay; y < ay + fp.h; y++) {
       if (x < 0 || y < 0 || x >= GRID || y >= GRID) { reason = 'Outside the casino floor'; break; }
-      if (x >= floorWidth()) { reason = 'Expand the floor to build here'; break; }
-      if (isReserved(x, y)) { reason = 'Keep the entrance clear'; break; }
+      if (onStage(x, y)) { reason = blockAt(x, y).label; break; }
+      if (!roomOpen(roomAt(x, y))) { reason = `Open the ${roomAt(x, y).name} to build here`; break; }
+      if (roomAt(x, y) !== roomAt(ax, ay)) { reason = 'Keep it inside one room'; break; }
+      if (def.room && roomAt(x, y).id !== def.room) { reason = `Only in the ${ROOMS.find(r => r.id === def.room).name}`; break; }
+      if (isReserved(x, y)) { reason = 'Keep the doorways clear'; break; }
       if (occ[x][y]) { reason = 'Something is already there'; break; }
       if (GameState.guests.some(g => Math.floor(g.x) === x && Math.floor(g.y) === y)) { reason = 'A guest is in the way'; break; }
     }
@@ -161,19 +233,38 @@ export function placeObject(id, ax, ay, rot) {
 }
 
 // Rebuilds a saved object without charging for it.
+// Catalog ids that were renamed, so saved objects of the old name still load.
+const RENAMED = { chandelier: 'champagne_tower' };
+export const savedType = d => RENAMED[d.type] || d.type;
+
 export function restoreObject(d) {
+  d = { ...d, type: savedType(d) };
   const obj = build(d.type, d.x, d.y, d.rot);
   if (d.bet != null && obj.bet != null) { obj.bet = d.bet; obj.houseEdge = d.houseEdge; }
   obj.profit = d.profit || 0; obj.rounds = d.rounds || 0; obj.level = d.level || 0;
   return obj;
 }
 
-export function removeObject(obj) {
+// Moving: lift frees an object's tiles (it still draws where it was), drop sets it down.
+const cells = (o, v) => { for (let x = o.x; x < o.x + o.w; x++) for (let y = o.y; y < o.y + o.h; y++) occ[x][y] = v; };
+export const liftObject = obj => cells(obj, null);
+export function dropObject(obj, ax, ay, rot) { // returns a reason if the spot is no good; '' once placed
+  if (ax != null) {
+    const res = checkPlacement(obj.type, ax, ay, rot);
+    if (!res.valid) return res.reason;
+    const fp = footprint(CATALOG[obj.type], rot);
+    Object.assign(obj, { x: ax, y: ay, rot, w: fp.w, h: fp.h });
+  }
+  cells(obj, obj); // with no spot given, this puts it back where it was
+  return '';
+}
+
+export function removeObject(obj, refundRate = 0.5) {
   for (let x = obj.x; x < obj.x + obj.w; x++) for (let y = obj.y; y < obj.y + obj.h; y++) occ[x][y] = null;
   GameState.objects.splice(GameState.objects.indexOf(obj), 1);
   if (obj.dealer) obj.dealer.table = null;
   if (GameState.selectedObject === obj) GameState.selectedObject = null;
-  const refund = Math.round(CATALOG[obj.type].cost * 0.5);
+  const refund = Math.round(CATALOG[obj.type].cost * refundRate);
   earn(refund, 'capex');
   return refund;
 }

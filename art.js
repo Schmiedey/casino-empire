@@ -2,7 +2,7 @@
 import { GameState, CATALOG } from './state.js';
 import { gridToScreen } from './iso.js';
 import { blit, hitsFrame, hasFrame } from './assets.js';
-import { neon } from './daylight.js';
+import { neon, neonFlicker } from './daylight.js';
 
 // Color each lit object throws on the carpet: [r, g, b, radius in tiles].
 const POOL = {
@@ -40,7 +40,7 @@ export function drawGlow(ctx, o, t) {
   const a = anchor(o);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = pulse(o, t) * 0.4;
+  ctx.globalAlpha = pulse(o, t) * 0.4 * neonFlicker(t);
   blit(ctx, 'props', name, a.x, a.y);
   ctx.restore();
 }
@@ -49,7 +49,7 @@ export function drawBloom(ctx, o, t) {
   const name = `${spriteOf(o)}#bloom`;
   if (!hasFrame('props', name)) return;
   const a = anchor(o);
-  ctx.globalAlpha = Math.min(1, (0.14 + pulse(o, t) * 0.4) * neon());
+  ctx.globalAlpha = Math.min(1, (0.14 + pulse(o, t) * 0.4) * neon() * neonFlicker(t));
   blit(ctx, 'props', name, a.x, a.y);
 }
 
@@ -72,7 +72,7 @@ export function drawLightPool(ctx, o, t, zoom) {
   const p = POOL[o.type];
   if (!p) return;
   const a = anchor(o), rx = p[3] * 45 * zoom, ry = rx / 2;
-  ctx.globalAlpha = 0.4 + pulse(o, t) * 0.4;
+  ctx.globalAlpha = 0.5 + pulse(o, t) * 0.45; // brighter, more colourful pools for the resort look
   ctx.drawImage(poolSprite(p), a.x - rx, a.y - ry, rx * 2, ry * 2);
 }
 

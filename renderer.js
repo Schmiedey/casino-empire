@@ -1,32 +1,47 @@
 // Scene rendering: baked room, floor light, shadows, depth-sorted sprites, bloom, color grade, overlays.
-import { GRID, ENTRANCE, CATALOG, floorWidth, FACING, GameState, anchorFor, checkPlacement, objectAt, fmtMoney } from './state.js';
+import { drawThemes } from './themes.js';
+import { drawPaparazzi } from './visitors.js';
+import { blackout } from './calls.js';
+import { drawSpotlights, drawSpectacle } from './spectacle.js';
+import { stageItems } from './roomitems.js';
+import { streetItems } from './street.js';
+import { GRID, PROPERTY, ENTRANCE, CATALOG, ROOMS, roomOpen, FACING, GameState, anchorFor, checkPlacement, objectAt, fmtMoney } from './state.js';
 import { camera, gridToScreen, poly, gridSpace } from './iso.js';
 import { atlas } from './assets.js';
 import { drawObject, drawGlow, drawBloom, drawShadow, drawLightPool } from './art.js';
 import { drawPerson, drawBubble, drawTrash } from './sprites.js';
-import { gradeFor, backdropFor, darkness } from './daylight.js';
+import { gradeFor, backdropFor } from './daylight.js';
 import { drawFx, drawVipFx } from './fx.js';
 
 const LIFT_PER_UNIT = 39.19; // screen pixels per Blender unit of height at zoom 1
-const MONEY_FONT = '"Barlow Semi Condensed", sans-serif';
+const MONEY_FONT = '"Inter", sans-serif';
 
 function drawRoom(ctx) {
-  const r = atlas.frames.room, k = camera.zoom / r.scale, o = gridToScreen(0, 0);
-  ctx.drawImage(atlas.img.room, o.x - r.ax * k, o.y - r.ay * k, r.w * k, r.h * k);
+  const sheet = PROPERTY.sheet, r = atlas.frames[sheet], im = atlas.img[sheet];
+  if (!r || !im) return; // still loading
+  const k = camera.zoom / r.scale, o = gridToScreen(0, 0);
+  ctx.drawImage(im, o.x - r.ax * k, o.y - r.ay * k, r.w * k, r.h * k);
 }
 
-// The part of the baked room the player has not bought yet: dimmed, behind a brass rope.
+// Rooms the player has not opened yet: dimmed, roped off, with the room's name on the floor.
 function drawLockedWing(ctx) {
-  const w = floorWidth();
-  if (w >= GRID) return;
   const P = gridToScreen;
-  poly(ctx, [P(w, 0), P(GRID, 0), P(GRID, GRID), P(w, GRID)], 'rgba(12,6,3,.62)');
-  ctx.save();
-  ctx.setLineDash([10 * camera.zoom, 7 * camera.zoom]);
-  const a = P(w, 0, 10), b = P(w, GRID, 10);
-  ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 3 * camera.zoom;
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  ctx.restore();
+  for (const r of ROOMS) {
+    if (roomOpen(r)) continue;
+    const c = [P(r.x, r.y), P(r.x + r.w, r.y), P(r.x + r.w, r.y + r.h), P(r.x, r.y + r.h)];
+    poly(ctx, c, 'rgba(236,236,248,.55)'); // a frosted veil over rooms not open yet
+    ctx.save();
+    ctx.setLineDash([10 * camera.zoom, 7 * camera.zoom]);
+    ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 2.5 * camera.zoom;
+    ctx.beginPath(); c.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.stroke();
+    const m = P(r.x + r.w / 2, r.y + r.h / 2);
+    ctx.setLineDash([]);
+    ctx.font = `600 ${Math.round(17 * camera.zoom)}px "Outfit", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(46,34,86,.9)'; ctx.fillText(r.name, m.x, m.y);
+    ctx.font = `500 ${Math.round(12 * camera.zoom)}px "Inter", sans-serif`;
+    ctx.fillStyle = 'rgba(46,34,86,.7)'; ctx.fillText(`Opens for $${r.cost.toLocaleString('en-US')}`, m.x, m.y + 18 * camera.zoom);
+    ctx.restore();
+  }
 }
 
 // ---- entrance marquee: the one thing in the room that always moves -------------
@@ -39,14 +54,15 @@ const bulb = (() => {
   return c;
 })();
 
+// Chasing bulbs on the canopy over the front doors (room.py front_entrance: 18 bulbs, two rows).
 function drawMarquee(ctx, t) {
-  const cy = ENTRANCE.y + 0.5, n = 16, step = Math.floor(t * 7), s = 8 * camera.zoom;
+  const cx = ENTRANCE.x + 0.5, n = 18, step = Math.floor(t * 7), s = 8 * camera.zoom;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  for (const lift of [1.7, 1.96]) {
+  for (const lift of [1.44, 1.8]) {
     for (let i = 0; i < n; i++) {
       if ((i + step) % 4 !== 0) continue;
-      const p = gridToScreen(0.42, cy + 0.72 - 1.44 * i / (n - 1), lift * LIFT_PER_UNIT);
+      const p = gridToScreen(cx - 1.65 + 3.3 * i / (n - 1), GRID + 2, lift * LIFT_PER_UNIT);
       ctx.drawImage(bulb, p.x - s, p.y - s, s * 2, s * 2);
     }
   }
@@ -83,7 +99,7 @@ function drawGhost(ctx, view) {
   const def = CATALOG[tool];
   const { x: ax, y: ay, fp } = anchorFor(tool, hover.x, hover.y, GameState.rotation);
   const res = checkPlacement(tool, ax, ay, GameState.rotation);
-  const ok = res.valid && res.affordable, P = gridToScreen, z = camera.zoom;
+  const ok = res.valid && (res.affordable || !!GameState.moving), P = gridToScreen, z = camera.zoom;
   const col = ok ? '128,226,160' : '239,106,85';
   poly(ctx, tileRect({ x: ax, y: ay, w: fp.w, h: fp.h }), `rgba(${col},.28)`, `rgb(${col})`, 2);
   drawObject(ctx, { type: tool, x: ax, y: ay, w: fp.w, h: fp.h, rot: GameState.rotation }, 0.78);
@@ -126,20 +142,26 @@ function drawPopups(ctx) {
 
 export function render(ctx, vw, vh, t, view) {
   const bg = ctx.createRadialGradient(vw / 2, vh * 0.45, 0, vw / 2, vh * 0.45, Math.max(vw, vh) * 0.75);
-  bg.addColorStop(0, backdropFor()); bg.addColorStop(1, '#0a0504');
+  bg.addColorStop(0, backdropFor()); bg.addColorStop(1, '#100c24');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, vw, vh);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
 
   drawRoom(ctx);
+  drawThemes(ctx);
   drawLockedWing(ctx);
   if (view.tool) drawGrid(ctx);
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const o of GameState.objects) drawLightPool(ctx, o, t, camera.zoom);
+  drawSpotlights(ctx, t);
   ctx.restore();
   for (const tr of GameState.trash) drawTrash(ctx, tr);
+  const street = streetItems(), streetProps = street.filter(it => it.o && (it.fade ?? 1) >= 1).map(it => it.o); // shadows and bloom only where the road is fully drawn
   for (const o of GameState.objects) drawShadow(ctx, o);
+  for (const o of streetProps) drawShadow(ctx, o);
+  const stage = stageItems();
+  for (const it of stage) drawShadow(ctx, it.o);
 
   const sel = view.selected;
   if (sel) poly(ctx, tileRect(sel), 'rgba(240,215,140,.16)', '#f0d78c', 2);
@@ -149,8 +171,16 @@ export function render(ctx, vw, vh, t, view) {
   const people = [...GameState.guests, ...GameState.staff];
   if (GameState.boss) people.push(GameState.boss);
   for (const m of people) items.push({ key: m.x + m.y, pri: 1, m });
+  items.push(...street, ...stage);
   items.sort((a, b) => a.key - b.key || a.pri - b.pri);
   for (const it of items) {
+    if (it.fade !== undefined && it.fade < 1) { // street traffic near the faded ends of the road
+      if (it.fade <= 0) continue;
+      ctx.save(); ctx.globalAlpha = it.fade;
+      if (it.m) drawPerson(ctx, it.m, t); else drawObject(ctx, it.o);
+      ctx.restore();
+      continue;
+    }
     if (it.m) { drawPerson(ctx, it.m, t); continue; }
     drawObject(ctx, it.o);
     drawGlow(ctx, it.o, t);
@@ -167,19 +197,18 @@ export function render(ctx, vw, vh, t, view) {
   ctx.globalCompositeOperation = 'multiply';
   ctx.fillStyle = gradeFor(GameState.timeOfDay);
   ctx.fillRect(0, 0, vw, vh);
+  if (blackout()) { ctx.fillStyle = 'rgb(70,72,120)'; ctx.fillRect(0, 0, vw, vh); } // the power is out
   ctx.globalCompositeOperation = 'lighter';
   for (const o of GameState.objects) drawBloom(ctx, o, t);
+  for (const o of streetProps) drawBloom(ctx, o, t);
+  for (const it of stage) drawBloom(ctx, it.o, t);
   ctx.restore();
-  const dk = darkness();
-  if (dk > 0.05) { // night vignette pulls the eye toward the lit machines
-    const v = ctx.createRadialGradient(vw / 2, vh * 0.48, Math.min(vw, vh) * 0.3, vw / 2, vh * 0.48, Math.max(vw, vh) * 0.75);
-    v.addColorStop(0, 'rgba(6,3,18,0)'); v.addColorStop(1, `rgba(6,3,18,${0.6 * dk})`);
-    ctx.fillStyle = v; ctx.fillRect(0, 0, vw, vh);
-  }
   drawMarquee(ctx, t);
 
   for (const m of people) if (m.thoughtBubble) drawBubble(ctx, m);
   if (view.tool && view.hover) drawGhost(ctx, view);
   drawPopups(ctx);
+  drawSpectacle(ctx, t);
+  drawPaparazzi(ctx);
   drawFx(ctx, vw, vh, t);
 }

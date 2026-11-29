@@ -58,7 +58,7 @@ def shelf_pack(items, path, quality=88, alpha_q=90):
 props, people = [], []
 for key, m in meta.items():
     ax, ay = m['anchor']
-    if key == 'room':
+    if key.startswith('room'):  # the room bakes are packed on their own below
         continue
     p = os.path.join(OUT, key + '.png')
     if os.path.exists(p):  # a person frame
@@ -98,15 +98,62 @@ for key, m in meta.items():
 
 table = {'props': shelf_pack(props, 'props.webp'), 'people': shelf_pack(people, 'people.webp', 94, 95)}
 
-# room bake: stored whole, with its own scale
-r = meta.get('room')
-if r and os.path.exists(os.path.join(OUT, 'room.png')):
-    room = Image.open(os.path.join(OUT, 'room.png')).convert('RGBA')
+# room bakes, one per casino (room, room_oasis, room_meridian): stored whole, each with its own scale
+for key in sorted(k for k in meta if k.startswith('room') and not k.endswith('_mask')):
+    r = meta[key]
+    if not os.path.exists(os.path.join(OUT, key + '.png')):
+        continue
+    room = Image.open(os.path.join(OUT, key + '.png')).convert('RGBA')
+    # the street runs off the left and bottom of the frame: fade those edges so it dissolves into the dark
+    a = np.asarray(room.getchannel('A'), dtype=np.float32)
+    h, w = a.shape
+    ramp = lambda n, size: np.clip(np.arange(n, dtype=np.float32) / size, 0, 1)
+    fade = np.minimum(ramp(w, w * 520 / 3881)[None, :], ramp(h, h * 420 / 2500)[::-1][:, None])
+    room.putalpha(Image.fromarray((a * fade).astype(np.uint8)))
     c = crop(room, *r['anchor'])
-    c[0].save(os.path.join(ASSETS, 'room.webp'), quality=90, alpha_quality=95, method=6)
+    c[0].save(os.path.join(ASSETS, key + '.webp'), quality=90, alpha_quality=95, method=6)
+    # the floor mask (render.py room ... mask): cut to exactly the same box, so it lines up pixel for pixel
+    mp = os.path.join(OUT, key + '_mask.png')
+    if os.path.exists(mp):
+        bx = room.getchannel('A').getbbox()
+        l, t = max(0, bx[0] - 2), max(0, bx[1] - 2)
+        mask = Image.open(mp).convert('RGBA').crop((l, t, l + c[0].width, t + c[0].height))
+        mask.save(os.path.join(ASSETS, key + '_mask.webp'), lossless=True, method=6)
     ppu_game = 64 / 2 ** .5
-    table['room'] = {'ax': round(c[1], 2), 'ay': round(c[2], 2), 'scale': r['ppu'] / ppu_game, 'w': c[0].width, 'h': c[0].height}
-    print('room', c[0].size, os.path.getsize(os.path.join(ASSETS, 'room.webp')) // 1024, 'KB')
+    table[key] = {'ax': round(c[1], 2), 'ay': round(c[2], 2), 'scale': r['ppu'] / ppu_game, 'w': c[0].width, 'h': c[0].height,
+                  'mask': os.path.exists(mp)}
+    print(key, c[0].size, os.path.getsize(os.path.join(ASSETS, key + '.webp')) // 1024, 'KB')
+
+# The title screen (render.py title): the dusk key art, and the sign logo dark and lit. The lit sign gets
+# its neon glow here: blurred, saturated copies of itself laid around the tubes, stored in the alpha.
+def neon_glow(im, k=1.):
+    a = np.asarray(im, dtype=np.float32) / 255
+    al = a[..., 3:4]
+    pre = a[..., :3] * al
+    from PIL import ImageFilter, ImageEnhance
+    sat = ImageEnhance.Color(Image.fromarray((pre * 255).astype(np.uint8), 'RGB')).enhance(2.4)
+    halo = sum(np.asarray(sat.filter(ImageFilter.GaussianBlur(r * k)), dtype=np.float32) / 255 * w for r, w in ((10, .42), (28, .38), (64, .28)))
+    out = pre + halo * (1 - al)                           # glow only around the sign: the letters themselves stay sharp
+    peak = np.minimum(out.max(axis=2, keepdims=True), 1)
+    alpha = np.clip(np.maximum(al, peak), 0, 1)
+    col = np.clip(out / np.maximum(alpha, 1e-4), 0, 1)
+    return Image.fromarray((np.dstack([col, alpha]) * 255).astype(np.uint8), 'RGBA')
+
+
+LOGO_W = 1200
+for state, name in (('off', 'logo_off'), ('a', 'logo_on_a'), ('b', 'logo_on_b')):
+    src = os.path.join(OUT, f'logo_{state}.png')
+    if not os.path.exists(src):
+        continue
+    im = Image.open(src).convert('RGBA')
+    im = im.resize((LOGO_W, round(im.height * LOGO_W / im.width)), Image.LANCZOS)
+    if state != 'off':
+        im = neon_glow(im)
+    im.save(os.path.join(ASSETS, name + '.webp'), quality=90, alpha_quality=92, method=6)
+    print(name, im.size, os.path.getsize(os.path.join(ASSETS, name + '.webp')) // 1024, 'KB')
+if os.path.exists(os.path.join(OUT, 'keyart.png')):
+    Image.open(os.path.join(OUT, 'keyart.png')).convert('RGB').save(os.path.join(ASSETS, 'keyart.webp'), quality=86, method=6)
+    print('keyart', os.path.getsize(os.path.join(ASSETS, 'keyart.webp')) // 1024, 'KB')
 
 if os.path.exists(os.path.join(OUT, 'hero.png')):
     Image.open(os.path.join(OUT, 'hero.png')).convert('RGB').save(os.path.join(ASSETS, 'hero.webp'), quality=88, method=6)

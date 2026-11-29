@@ -1,10 +1,17 @@
 // The object inspector, plus the office: Finance, Research, Goals and How to play on ledger paper.
+import { guestCard, forgetGuestCard } from './guestcard.js';
+import { chainHTML, updateChain, chainClick } from './chainui.js';
 import { GameState, CATALOG, RESEARCH, TICKS_PER_HOUR, diff, fmtMoney, isGame, betOf, edgeOf, removeObject, addPopup } from './state.js';
 import { appealOf } from './entities.js';
+import { layoutOf } from './layout.js';
+import { rivalHTML, buyOutRival } from './rival.js';
+import { trophiesHTML } from './trophies.js';
 import { dealerStatus, projectedHourly, startResearch } from './economy.js';
 import { resetGame, exportSave, importSave } from './save.js';
 import { GOALS, netWorth, currentLicense } from './goals.js';
 import { thumb, blit } from './assets.js';
+import { updateVault, resetVault } from './vault.js';
+import { canPlayYourself, minigameLabel } from './minigames.js';
 import { sfx, audioState, setVolume } from './sound.js';
 import { BOSS_ARCHETYPES } from './boss.js';
 import { PROMOS, buyPromo, canRenovate, renovate, renovateCost, RENOVATE_MAX } from './upgrades.js';
@@ -20,8 +27,9 @@ let shown = null;
 
 export function refreshInspector() {
   const o = GameState.selectedObject, el = $('inspector');
-  if (!o) { el.classList.add('hidden'); shown = null; return; }
-  if (shown !== o) { shown = o; buildInspector(o); }
+  if (!o && GameState.selectedGuest) { shown = null; el.classList.remove('hidden'); return guestCard(el); }
+  if (!o) { el.classList.add('hidden'); shown = null; forgetGuestCard(); return; }
+  if (shown !== o) { shown = o; el.onclick = null; forgetGuestCard(); buildInspector(o); }
   el.classList.remove('hidden');
   updateInspector(o);
 }
@@ -41,9 +49,12 @@ function buildInspector(o) {
       <div id="insp-hint"></div>`;
   }
   if (isGame(o)) html += '<button id="insp-reno"></button>';
-  html += `<button id="insp-sell">Sell for ${money(d.cost * 0.5)}</button>`;
+  if (o.type === 'blackjack_table' || canPlayYourself(o.type)) html += `<button id="insp-boss">${o.type === 'blackjack_table' ? 'The boss sits in for a hand' : minigameLabel(o.type)}</button>`;
+  html += `<div class="insp-row"><button id="insp-move">Move</button><button id="insp-sell">Sell for ${money(d.cost * 0.5)}</button></div>`;
   $('inspector').innerHTML = html;
   $('insp-close').onclick = () => { GameState.selectedObject = null; refreshInspector(); };
+  $('insp-move').onclick = () => inspHooks.move(o);
+  if ($('insp-boss')) $('insp-boss').onclick = () => inspHooks.bossPlay(o);
   $('insp-sell').onclick = () => {
     addPopup(o.x + o.w / 2, o.y + o.h / 2, `+${money(removeObject(o))}`, '#a6ecbd');
     sfx('sell');
@@ -68,6 +79,7 @@ function updateInspector(o) {
     rows.push(['Rounds played', o.rounds], ['Lifetime profit', `<span style="color:${o.profit >= 0 ? 'var(--money)' : 'var(--loss)'}">${money(o.profit)}</span>`],
       ['Profit an hour, if full', money(projectedHourly(o))], ['Appeal to guests', appealOf(o).toFixed(2)]);
     rows.push(['Renovation', `${o.level || 0} of ${RENOVATE_MAX}`]);
+    for (const [t, p] of layoutOf(o).notes) rows.push([t, `<span style="color:${p > 0 ? 'var(--money)' : 'var(--loss)'}">${p > 0 ? '+' : ''}${p}% appeal</span>`]);
     const reno = $('insp-reno'), can = canRenovate(o);
     reno.classList.toggle('hidden', !can);
     if (can) reno.textContent = `Renovate for ${money(renovateCost(o))}: +10% appeal`;
@@ -80,13 +92,15 @@ function updateInspector(o) {
   } else if (d.upkeep) {
     rows.push(['Upkeep an hour', money(d.upkeep)]);
     if (o.type === 'cashier_cage') rows.push(['Winners paid', o.rounds], ['Tips collected', money(o.profit)]);
+    else if (d.room) rows.push(['Visits', o.rounds], ['Takings', money(o.profit)]);
+    if (d.staffRole) rows.push(['Entertainer', dealerStatus(o)]);
   }
   $('insp-stats').innerHTML = rows.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join('');
 }
 
 // ---- the office --------------------------------------------------------------
 let tab = null;
-const TABS = [['finance', 'Finance'], ['research', 'Research'], ['goals', 'Goals'], ['wardrobe', 'Wardrobe'], ['settings', 'Settings'], ['help', 'How to play']];
+const TABS = [['finance', 'Finance'], ['chain', 'Casinos'], ['research', 'Research'], ['goals', 'Goals'], ['wardrobe', 'Wardrobe'], ['trophies', 'Trophies'], ['settings', 'Settings'], ['help', 'How to play']];
 
 export function openModal(which) { tab = which; $('modal').classList.remove('hidden'); buildModal(); }
 export function closeModal() { tab = null; $('modal').classList.add('hidden'); }
@@ -96,10 +110,11 @@ export function refreshModal() {
   else if (tab === 'research') updateResearch();
   else if (tab === 'goals') updateGoals();
   else if (tab === 'wardrobe') updateWardrobe();
+  else if (tab === 'chain') updateChain();
 }
 
 function buildModal() {
-  const body = { finance: financeHTML, research: researchHTML, goals: goalsHTML, wardrobe: wardrobeHTML, settings: settingsHTML, help: helpHTML }[tab]();
+  const body = { finance: financeHTML, chain: chainHTML, research: researchHTML, goals: goalsHTML, wardrobe: wardrobeHTML, trophies: trophiesHTML, settings: settingsHTML, help: helpHTML }[tab]();
   $('modal-box').innerHTML = `<div class="tabs">${TABS.map(([id, label]) => `<button class="tab ${tab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`).join('')}
     <button id="modal-close" class="close" aria-label="Close">${CLOSE}</button></div><div class="paper">${body}</div>`;
   refreshModal();
@@ -136,19 +151,21 @@ async function saveAction(which) {
 }
 
 function financeHTML() {
-  return `<div class="figures" id="fin-tiles"></div>
+  resetVault();
+  return `<div id="fin-vault"></div><div class="figures" id="fin-tiles"></div>
     <p class="chart-cap">Profit each hour, last 24 hours</p>
     <canvas id="fin-chart" width="1520" height="400"></canvas>
     <div id="fin-kinds"></div>
     <p class="chart-cap" style="margin-top:14px">Why guests left, recent days</p>
     <div id="fin-exits"></div>
     <p id="fin-advice"></p>
+    <div id="fin-rival"></div>
     <div class="foot"><span id="fin-foot"></span><button id="new-game" class="ghost-btn">Start over</button></div>`;
 }
 
-const KIND_LABELS = { game: 'Game winnings', payout: 'Payouts to guests', drinks: 'Drink sales', fees: 'ATM fees', tips: 'Cashier tips', security: 'Recovered from cheaters', goals: 'Goal rewards', fines: 'Fines', upkeep: 'Upkeep', wages: 'Wages' };
+const KIND_LABELS = { game: 'Game winnings', payout: 'Payouts to guests', drinks: 'Drink sales', fees: 'ATM fees', tips: 'Cashier and piano tips', comps: 'Boss comps', contracts: 'Convention bookings', show: 'Stage act fees', tickets: 'Show tickets', chain: 'Your other casinos', hotel: 'Hotel rooms', bottles: 'Bottle service', rentals: 'Cabana rentals', dining: 'Supper booths', security: 'Recovered from cheaters', goals: 'Goal rewards', fines: 'Fines', upkeep: 'Upkeep', wages: 'Wages', loan: 'Chicago loan', promo: 'Bookings and promotions' };
 
-const EXIT_LABELS = { done: 'Left satisfied', waited: 'Gave up waiting for a game', broke: 'Ran out of money', tilted: 'Tilted out', unhappy: 'Left unhappy' };
+const EXIT_LABELS = { insulted: 'Thrown out by mistake', done: 'Left satisfied', waited: 'Gave up waiting for a game', broke: 'Ran out of money', tilted: 'Tilted out', unhappy: 'Left unhappy' };
 
 // The first problem that stands out, in plain words; thresholds are shares of recent departures.
 function exitAdvice(exits, needs, total) {
@@ -165,8 +182,11 @@ function exitAdvice(exits, needs, total) {
 }
 
 function updateFinance() {
+  updateVault();
   const L = GameState.ledger;
   const hours = L.hours.slice(-23).concat({ label: 'now', ...L.cur });
+  const rv = rivalHTML(), box = $('fin-rival');
+  if (box && box.dataset.html !== rv) { box.innerHTML = rv; box.dataset.html = rv; }
   const inc = hours.reduce((n, h) => n + h.income, 0), exp = hours.reduce((n, h) => n + h.expense, 0);
   const kinds = {};
   hours.forEach(h => { for (const k in h.kinds) kinds[k] = (kinds[k] || 0) + h.kinds[k]; });
@@ -193,7 +213,7 @@ function drawChart(hours) {
   ctx.clearRect(0, 0, W, H);
   const nets = hours.map(h => h.income - h.expense);
   const max = Math.max(100, ...nets.map(Math.abs)), mid = padT + (H - padB - padT) / 2, half = (H - padB - padT) / 2 - 6;
-  ctx.font = '500 24px "Barlow Semi Condensed", sans-serif'; ctx.textAlign = 'right';
+  ctx.font = '500 24px "Inter", sans-serif'; ctx.textAlign = 'right';
   for (const f of [1, 0, -1]) {
     const y = mid - f * half;
     ctx.strokeStyle = f ? 'rgba(43,26,16,.2)' : 'rgba(43,26,16,.75)'; ctx.lineWidth = f ? 1 : 2;
@@ -300,7 +320,9 @@ function helpHTML() {
     <li>Winners want a Cashier Cage on the way out. It makes them happier and earns tips.</li>
     <li>Janitors clear trash, guards calm tilted guests and catch cheaters.</li>
     <li>The evening rush is your best trade. Have enough seats ready, because guests with nowhere to sit leave unhappy.</li>
-    <li>Higher stars bring guests with deeper pockets.</li></ul>
+    <li>Higher stars bring guests with deeper pockets.</li>
+    <li>Each room you open has its own items under Rooms in the dock, and the Showroom books stage acts.</li>
+    <li>After you win, buy a second and third casino on the Casinos tab. A General Manager keeps one earning while you are at another.</li></ul>
     <h3>Controls</h3>
     <dl class="keys"><dt>WASD, arrows or drag</dt><dd>Move the camera</dd><dt>Scroll</dt><dd>Zoom</dd>
     <dt>Click an object</dt><dd>Inspect it, change its bet and house edge, or sell it</dd>
@@ -325,6 +347,7 @@ export function showWin() {
 }
 
 let onToastRef = () => {};
+export const inspHooks = { move: () => {}, bossPlay: () => {} }; // set by main.js
 export function initUI(onToast, onChange) {
   onToastRef = onToast;
   $('modal').addEventListener('input', e => {
@@ -337,9 +360,15 @@ export function initUI(onToast, onChange) {
     if (e.target === $('modal') || e.target.closest('#modal-close')) { sfx('click'); return closeModal(); }
     const t = e.target.closest('[data-tab]');
     if (t) { sfx('click'); tab = t.dataset.tab; return buildModal(); }
+    if (chainClick(e, onToast, onChange, closeModal)) return;
     if (e.target.closest('#new-game')) return resetGame();
     if (e.target.closest('#save-export')) return saveAction('export');
     if (e.target.closest('#save-import')) return saveAction('import');
+    if (e.target.closest('[data-buyout]')) {
+      const res = buyOutRival();
+      if (!res.ok) { onToast(res.reason, 'bad'); sfx('error'); } else { onToast('The Silver Spur is yours.', 'good'); sfx('place'); }
+      return onChange();
+    }
     const rs = e.target.closest('[data-research]');
     if (rs) {
       const res = startResearch(rs.dataset.research);

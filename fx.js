@@ -1,11 +1,13 @@
 // Big moments: jackpot coin showers, flash rings, the marquee banner, and the VIP spotlight.
+import { celebrate } from './spectacle.js';
 import { GameState } from './state.js';
 import { camera, gridToScreen } from './iso.js';
 import { sfx } from './sound.js';
 
-const coins = [], flashes = [];
+const coins = [], flashes = [], sparks = [], rockets = [];
+const FW_COLORS = ['#ffd86a', '#ff6b5a', '#7fe7ff', '#f3e7cf', '#c77dff'];
 let banner = null;
-const DISPLAY = '"Limelight", serif', BODY = '"Barlow Semi Condensed", sans-serif';
+const DISPLAY = '"Outfit", sans-serif', BODY = '"Inter", sans-serif';
 
 export function announce(text, sub, dur = 4.2) { banner = { text, sub, age: 0, dur }; }
 
@@ -16,11 +18,34 @@ export function jackpotBurst(obj, amount, money) {
     coins.push({ gx: cx, gy: cy, z: 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 260 + Math.random() * 360, spin: Math.random() * 6, age: 0 });
   }
   flashes.push({ gx: cx, gy: cy, age: 0 });
+  celebrate(cx, cy, 90);
   announce('JACKPOT', `${money(amount)} paid out`);
   sfx('jackpot');
 }
 
+// Fireworks over a spot on the floor: rockets climb, then burst into falling sparks.
+// Its own dice, so a firework never shifts the simulation's random sequence.
+let fwSeed = 12345;
+const fwRand = () => ((fwSeed = (fwSeed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+export function fireworks(gx, gy, count = 5) {
+  for (let i = 0; i < count; i++) rockets.push({ gx: gx + (fwRand() - 0.5) * 6, gy: gy + (fwRand() - 0.5) * 6, z: 0, vz: 420 + fwRand() * 160, delay: i * 0.35, color: FW_COLORS[i % FW_COLORS.length] });
+}
+
 export function updateFx(dt) {
+  for (const r of rockets) {
+    if ((r.delay -= dt) > 0) continue;
+    r.z += r.vz * dt; r.vz -= 260 * dt;
+    if (r.vz <= 60 && !r.done) {
+      r.done = true; sfx('pop');
+      for (let k = 0; k < 36; k++) {
+        const a = (k / 36) * Math.PI * 2, v = 120 + fwRand() * 60;
+        sparks.push({ gx: r.gx, gy: r.gy, z: r.z, dx: Math.cos(a) * v, dy: Math.sin(a) * v * 0.7, age: 0, color: r.color });
+      }
+    }
+  }
+  for (let i = rockets.length - 1; i >= 0; i--) if (rockets[i].done) rockets.splice(i, 1);
+  for (const s of sparks) { s.age += dt; s.dx *= 0.96; s.dy = s.dy * 0.96 + 90 * dt; }
+  for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].age > 1.6) sparks.splice(i, 1);
   for (const c of coins) {
     c.age += dt; c.spin += dt * 14;
     c.gx += c.vx * dt; c.gy += c.vy * dt; c.z += c.vz * dt; c.vz -= 900 * dt;
@@ -79,6 +104,18 @@ export function drawFx(ctx, vw, vh, t) {
     ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(0.8, 4.5 * Math.abs(Math.cos(c.spin))) * z, 4.5 * z, 0, 0, 7);
     ctx.fill(); ctx.stroke();
   }
+  ctx.globalCompositeOperation = 'lighter';
+  for (const r of rockets) {
+    if (r.delay > 0) continue;
+    const p = gridToScreen(r.gx, r.gy, r.z);
+    ctx.globalAlpha = 1; ctx.fillStyle = r.color; ctx.beginPath(); ctx.arc(p.x, p.y, 2.4 * z, 0, 7); ctx.fill();
+  }
+  for (const s of sparks) {
+    const p = gridToScreen(s.gx, s.gy, s.z), k = s.age;
+    ctx.globalAlpha = Math.max(0, 1 - k / 1.6); ctx.fillStyle = s.color;
+    ctx.beginPath(); ctx.arc(p.x + s.dx * k * z, p.y + s.dy * k * z, 2 * z, 0, 7); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
 
   if (banner) {
@@ -86,22 +123,13 @@ export function drawFx(ctx, vw, vh, t) {
     ctx.globalAlpha = Math.min(1, pop, (dur - age) / 0.6);
     ctx.translate(vw / 2, 176); ctx.scale(s, s);
     const w = 330, h = 92;
-    ctx.fillStyle = 'rgba(22,8,6,.88)'; ctx.strokeStyle = '#c9983a'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 10); ctx.fill(); ctx.stroke();
-    ctx.globalCompositeOperation = 'lighter';
-    const step = Math.floor(t * 8), n = 22;
-    for (let i = 0; i < n; i++) { // chasing bulbs around the frame
-      if ((i + step) % 3) continue;
-      const f = i / n, perim = 2 * (w + h) * f;
-      const x = perim < w ? -w / 2 + perim : perim < w + h ? w / 2 : perim < 2 * w + h ? w / 2 - (perim - w - h) : -w / 2;
-      const y = perim < w ? -h / 2 : perim < w + h ? -h / 2 + (perim - w) : perim < 2 * w + h ? h / 2 : h / 2 - (perim - 2 * w - h);
-      ctx.fillStyle = 'rgba(255,226,150,.95)'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.fill();
-    }
+    ctx.fillStyle = 'rgba(18,19,26,.9)'; ctx.strokeStyle = 'rgba(242,184,75,.75)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 18); ctx.fill(); ctx.stroke();
     ctx.globalCompositeOperation = 'source-over';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.font = `44px ${DISPLAY}`; ctx.lineWidth = 5; ctx.strokeStyle = '#3a1a06';
-    ctx.strokeText(banner.text, 0, -10); ctx.fillStyle = '#ffd86a'; ctx.fillText(banner.text, 0, -10);
-    ctx.font = `600 18px ${BODY}`; ctx.fillStyle = '#f3e7cf'; ctx.fillText(banner.sub, 0, 28);
+    ctx.font = `700 42px ${DISPLAY}`; ctx.lineWidth = 0; ctx.strokeStyle = 'transparent';
+    ctx.strokeText(banner.text, 0, -10); ctx.fillStyle = '#f2b84b'; ctx.fillText(banner.text, 0, -10);
+    ctx.font = `500 16px ${BODY}`; ctx.fillStyle = '#ececf2'; ctx.fillText(banner.sub, 0, 28);
   }
   ctx.restore();
 }

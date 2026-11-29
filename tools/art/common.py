@@ -11,6 +11,9 @@ PPU = TILE_W / math.sqrt(2) * SCALE  # pixels per Blender unit
 ELEV = math.radians(30)  # sin(30deg) = 0.5, which gives the game's 2:1 tile
 EMIT = .42  # global trim on emissive materials, tuned so lights keep their color under AgX
 
+# The art direction: a bright modern Las Vegas resort. CE_LOOK picks one of the lookdev variants
+# (a: clean and bright, b: bold colour, c: luxe black and gold); 'a' unless set.
+LOOK = os.environ.get('CE_LOOK', 'a')
 _mats = {}
 LIGHTS = []
 meta = {}
@@ -36,7 +39,7 @@ def setup_engine(samples=64, persistent=False, gpu=False):
     s.render.use_persistent_data = persistent
     s.view_settings.view_transform = 'AgX'
     try:
-        s.view_settings.look = 'AgX - Medium High Contrast'
+        s.view_settings.look = 'AgX - Punchy'  # bright and saturated (was Medium High Contrast for the 1962 look)
     except TypeError:
         pass
 
@@ -107,11 +110,11 @@ def set_world(color, strength):
 
 
 def rig_lights():
-    # Warm tungsten key from upper screen-left, cool fill from the right, oxblood bounce off the carpet.
-    add_sun((52, 0, -12), 3.4, (1.0, 0.83, 0.64), 28)
-    add_sun((62, 0, 95), 0.75, (0.62, 0.74, 1.0), 45)
-    add_sun((180, 0, 0), 0.5, (0.8, 0.22, 0.2), 80)
-    set_world((0.36, 0.28, 0.26), 0.55)
+    # Bright neutral key from upper screen-left, a cool fill from the right, a violet bounce off the carpet.
+    add_sun((52, 0, -12), 3.6, (1.0, 0.97, 0.92), 28)
+    add_sun((62, 0, 95), 1.3, (0.82, 0.88, 1.0), 45)
+    add_sun((180, 0, 0), 0.45, (0.65, 0.4, 0.85), 80)
+    set_world((0.6, 0.6, 0.66), 0.85)
 
 
 def set_pass(kind, catcher=None, subjects=()):
@@ -183,20 +186,34 @@ def tex_mat(name, path, scale=1., rough=.9, wall=False):
 
 
 # Palette: linear-space colors picked to read as a 1962 Vegas interior.
+# The shared materials every prop and room is built from. The names are historical (from the 1962
+# look): 'walnut' is now the main body finish and 'walnut_dk' the trim, 'brass' polished gold, and so on.
+LOOKS = {
+    'a': dict(walnut=((.86, .85, .83), .18, 0, 1.), walnut_dk=((.06, .06, .07), .22, 0, .8), leather=((.3, .05, .5), .5, 0, 0),
+              red=((.9, .05, .42), .3, 0, .5)),
+    'b': dict(walnut=((.92, .86, .97), .2, 0, 1.), walnut_dk=((.12, .04, .3), .22, 0, .8), leather=((0, .5, .55), .45, 0, 0),
+              red=((1, .04, .5), .28, 0, .5)),
+    'c': dict(walnut=((.018, .018, .022), .12, 0, 1.), walnut_dk=((.9, .88, .85), .14, 0, .8), leather=((.02, .32, .18), .45, 0, 0),
+              red=((.62, .02, .1), .28, 0, .5)),
+}
+
+
 def palette():
+    L = LOOKS[LOOK]
+    m = lambda name, spec: mat(name, spec[0], spec[1], spec[2], clear=spec[3])
     return dict(
-        walnut=mat('walnut', (.075, .03, .014), .38, clear=.3),
-        walnut_dk=mat('walnut_dk', (.03, .012, .007), .42, clear=.2),
-        brass=mat('brass', (.8, .55, .2), .28, 1.),
-        brass_dk=mat('brass_dk', (.35, .22, .08), .4, 1.),
-        chrome=mat('chrome', (.8, .82, .85), .12, 1.),
-        leather=mat('leather', (.018, .01, .009), .45, clear=.2),
-        ivory=mat('ivory', (.82, .72, .55), .5),
-        black=mat('black', (.012, .012, .014), .35),
-        white=mat('white', (.85, .84, .8), .45),
-        bulb=mat('bulb', (1, .85, .6), .3, emit=(1, .72, .38), power=3.5),
-        marble=mat('marble', (.75, .72, .68), .15, clear=.5),
-        red=mat('red', (.5, .02, .02), .3, clear=.4),
+        walnut=m('walnut', L['walnut']),
+        walnut_dk=m('walnut_dk', L['walnut_dk']),
+        brass=mat('brass', (1, .77, .36), .18, 1.),
+        brass_dk=mat('brass_dk', (.8, .6, .3), .3, 1.),
+        chrome=mat('chrome', (.85, .87, .9), .08, 1.),
+        leather=m('leather', L['leather']),
+        ivory=mat('ivory', (.96, .94, .9), .4),
+        black=mat('black', (.03, .03, .035), .2, clear=.6),
+        white=mat('white', (.95, .95, .95), .35),
+        bulb=mat('bulb', (1, .96, .88), .3, emit=(1, .92, .8), power=4.),
+        marble=mat('marble', (.92, .92, .94), .1, clear=.8),
+        red=m('red', L['red']),
     )
 
 

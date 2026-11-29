@@ -1,6 +1,7 @@
 // Draws people from the sprite sheet, plus speech bubbles and floor litter.
 import { camera, gridToScreen } from './iso.js';
 import { blit } from './assets.js';
+import { GameState } from './state.js';
 
 const WALK_FRAMES = 6;
 // Only five facings are rendered; the other three are mirrored. Key: "dx,dy" in grid space.
@@ -19,6 +20,11 @@ export function drawPerson(ctx, m, t) {
   const z = camera.zoom, p = gridToScreen(m.x, m.y);
   ctx.fillStyle = 'rgba(8,2,2,.42)';
   ctx.beginPath(); ctx.ellipse(p.x, p.y, 11 * z, 5.5 * z, 0, 0, Math.PI * 2); ctx.fill();
+  if (m === GameState.selectedGuest) { // the guest open in the guest card
+    ctx.strokeStyle = 'rgba(242,184,75,.95)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, 13 * z, 6.5 * z, 0, 0, Math.PI * 2); ctx.stroke();
+  }
   if (m.isBoss) {
     ctx.strokeStyle = 'rgba(240,215,140,.8)';
     ctx.lineWidth = 1.6;
@@ -31,9 +37,9 @@ export function drawPerson(ctx, m, t) {
 }
 
 const TONES = {
-  good: { bg: '#f6e5b4', ink: '#3a2408', edge: '#c49a45' },
-  bad: { bg: '#7c1c1c', ink: '#ffe9d6', edge: '#d9604f' },
-  neutral: { bg: '#f3e7cf', ink: '#2b1810', edge: '#8c7350' },
+  good: { bg: 'rgba(18,19,26,.92)', ink: '#5ee08f', edge: 'rgba(94,224,143,.45)' },
+  bad: { bg: 'rgba(214,64,82,.94)', ink: '#ffffff', edge: 'rgba(255,150,160,.5)' },
+  neutral: { bg: 'rgba(18,19,26,.92)', ink: '#ececf2', edge: 'rgba(255,255,255,.18)' },
 };
 
 export function drawBubble(ctx, m) {
@@ -41,7 +47,7 @@ export function drawBubble(ctx, m) {
   if (!b) return;
   const z = Math.max(0.8, camera.zoom), p = gridToScreen(m.x, m.y), tone = TONES[b.tone] || TONES.neutral;
   ctx.save();
-  ctx.font = `600 ${12.5 * z}px "Barlow Semi Condensed", sans-serif`;
+  ctx.font = `600 ${12.5 * z}px "Inter", sans-serif`;
   const w = ctx.measureText(b.text).width + 14 * z, h = 19 * z;
   const x = p.x - w / 2, y = p.y - 52 * camera.zoom - h;
   ctx.globalAlpha = Math.min(1, b.timer / 0.3);

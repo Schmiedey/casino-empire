@@ -2,13 +2,15 @@
 // Runs the real simulation with no browser, one scenario per process because game state is a singleton.
 // A seed makes a run repeatable (it replaces Math.random), so old and new builds can be compared on the same rolls.
 // tools/sweep.mjs runs many seeds in parallel.
-import { GameState as G, CATALOG, RESEARCH, placeObject, checkPlacement, isUnlocked, advanceTick, nextWing, FLOOR_STEPS, setDifficulty } from '../state.js';
+import { bookAct } from '../roomitems.js';
+import { chainStep, chainStarted } from './chainbot.mjs';
+import { GameState as G, CATALOG, RESEARCH, placeObject, checkPlacement, isUnlocked, advanceTick, nextWing, ROOMS, setDifficulty } from '../state.js';
 import { tickGuests, updateGuests } from '../entities.js';
 import { tickEconomy, hourly, hire, startResearch, expandFloor } from '../economy.js';
 import { GOALS, netWorth } from '../goals.js';
 
 const [scenario = 'bot', daysArg, seedArg, difficulty] = process.argv.slice(2);
-const days = Number(daysArg) || (scenario === 'bot' ? 120 : 8);
+const days = Number(daysArg) || (scenario === 'bot' || scenario === 'chain' ? 120 : 8);
 const seed = seedArg === undefined ? null : Number(seedArg);
 if (seed !== null) { // mulberry32
   let a = seed >>> 0;
@@ -40,11 +42,14 @@ const LAYOUTS = {
   tables: [...row('blackjack_table', 4, 4, 4, 4), ['roulette_table', 4, 16], ['roulette_table', 10, 16], ...BASICS, ['drink_bar', 16, 9], ['restroom', 20, 9], ['cashier_cage', 20, 15], ...hires('dealer', 6), ...hires('janitor', 2), ...hires('guard', 2)],
 };
 const dealt = (t, x, y) => [[t, x, y], ['hire', 'dealer']];
-const BOT_ORDER = [...row('slot_machine', 5, 6, 4, 2), ['drink_bar', 4, 9], ['restroom', 8, 9], ...hires('janitor', 1), ...hires('guard', 1), ['atm', 12, 9],
-  ...dealt('blackjack_table', 5, 13), ['cashier_cage', 21, 15], ...dealt('blackjack_table', 9, 13), ...dealt('blackjack_table', 13, 13), ...dealt('blackjack_table', 17, 13),
-  ['drink_bar', 16, 9], ['restroom', 20, 9], ...hires('janitor', 3), ...hires('guard', 1), ['drink_bar', 6, 11], ['restroom', 10, 11], ['drink_bar', 14, 11], ['restroom', 18, 11],
-  ...dealt('poker_table', 4, 17), ...dealt('poker_table', 8, 17), ...dealt('poker_table', 12, 17), ...dealt('poker_table', 16, 17),
-  ...dealt('baccarat_table', 4, 1), ...dealt('baccarat_table', 9, 1), ...dealt('baccarat_table', 14, 1), ...dealt('baccarat_table', 19, 1)];
+// Laid out for the room plan: main floor first, then the Gold Room, Velvet Lounge and Showroom.
+const BOT_ORDER = [...row('slot_machine', 14, 6, 1, 2), ['drink_bar', 15, 14], ['restroom', 19, 14], ...hires('janitor', 1), ...hires('guard', 1), ['atm', 22, 14],
+  ...dealt('blackjack_table', 2, 17), ['cashier_cage', 21, 19], ...dealt('blackjack_table', 6, 17), ...dealt('blackjack_table', 14, 17), ...dealt('blackjack_table', 18, 17),
+  ['drink_bar', 8, 20], ['restroom', 2, 21], ...hires('janitor', 3), ...hires('guard', 1), ['drink_bar', 15, 21], ['restroom', 18, 21], ['drink_bar', 2, 8], ['restroom', 8, 8],
+  ...dealt('poker_table', 14, 2), ...dealt('poker_table', 17, 2), ...dealt('poker_table', 20, 2), ...dealt('poker_table', 14, 6),
+  ...dealt('baccarat_table', 17, 6), ...dealt('baccarat_table', 20, 6), ...dealt('baccarat_table', 2, 3), ...dealt('baccarat_table', 7, 3),
+  // room items (roomitems.js)
+  ['cigar_bar', 21, 10], ['champagne_tower', 13, 10], ['piano_bar', 1, 6, 'staffed'], ['hire', 'entertainer'], ['theatre_seats', 4, 2], ['theatre_seats', 10, 2]];
 
 const hired = {}; // roles bought so far, so the bot can replace anyone a rival poaches
 function rehire() {
@@ -63,9 +68,9 @@ function buyNext(queue) {
       const cost = CATALOG[a].cost;
       if (G.cash < cost + (cost >= 5000 ? 15000 : 2000)) return;
       const res = checkPlacement(a, b, c, 0);
-      if (res.reason.includes('Expand')) { // this spot is in a wing that is still closed
+      if (res.reason.startsWith('Open the')) { // this spot is in a room that is still closed
         if (G.cash >= nextWing().cost + 30000) { expandFloor(); continue; }
-        i++; // build the rest meanwhile and come back for this one
+        i += queue[i][3] ? 2 : 1; // build the rest meanwhile and come back for this one (flagged: and for the hire after it)
         continue;
       }
       if (!placeObject(a, b, c, 0) && res.reason.includes('guest')) return;
@@ -74,28 +79,32 @@ function buyNext(queue) {
   }
 }
 
-if (scenario === 'bot') {
+if (scenario === 'bot' || scenario === 'chain') {
+  const chainMode = scenario === 'chain';
   if (difficulty) setDifficulty(difficulty);
   const queue = [...BOT_ORDER], log = [];
   let reached = 0;
-  for (let t = 0; t < days * 1440 && !G.goals.wonDay && !G.bankrupt; t++) {
+  for (let t = 0; t < days * 1440 && (chainMode || !G.goals.wonDay) && !G.bankrupt; t++) {
     if (t % 10 === 0) {
-      buyNext(queue);
-      rehire();
+      if (G.goals.wonDay && chainMode) chainStep();
+      if (!chainStarted()) { buyNext(queue); rehire(); }
+      if (!G.act && G.floorLevel >= 3 && G.cash > 60000) bookAct('comedian');
       if (!G.research.active) {
         const next = ['marketing', 'high_roller_poker', 'vip_baccarat'].find(id => !G.research.done[id] && G.reputation >= RESEARCH[id].minRep && G.cash > RESEARCH[id].cost + 5000);
         if (next) startResearch(next);
       }
     }
     tick();
+    if (process.env.TRACE && t % 1440 === 720) console.log('TRACE', G.day, (await import('../state.js')).PROPERTY_ID, G.reputation.toFixed(2), G.guests.length, G.trash.length, Math.round(G.cash));
     if (G.goals.index > reached) { reached = G.goals.index; log.push(`${GOALS[reached - 1].name}: day ${G.day}`); }
   }
   console.log(log.join('\n'));
   const result = { seed, difficulty: G.difficulty, won: G.goals.wonDay, bankrupt: G.bankrupt, day: G.day, cash: Math.round(G.cash), worth: Math.round(netWorth()), stars: +G.reputation.toFixed(2) };
   console.log(result);
   console.log('RESULT ' + JSON.stringify(result));
+  if (process.env.DIAG) console.log('DIAG ' + JSON.stringify({ visits: G.stats.visits, exits: G.stats.exits, revenue: Math.round(G.stats.revenue || 0), objects: G.objects.length, byType: G.objects.reduce((m, o) => { const k = o.type; m[k] = m[k] || [0, 0]; m[k][0]++; m[k][1] += Math.round(o.profit); return m; }, {}), staff: G.staff.length, rooms: G.floorLevel, onFloor: G.guests.length, trash: G.trash.length, happy: Math.round(G.guests.reduce((n, g) => n + g.happiness, 0) / Math.max(1, G.guests.length)), thirst: Math.round(G.guests.reduce((n, g) => n + g.thirst, 0) / Math.max(1, G.guests.length)), staffRoles: G.staff.map(s => s.role).join(",") }));
 } else {
-  G.floorLevel = FLOOR_STEPS.length - 1; // these layouts use the whole room
+  G.floorLevel = ROOMS.length - 1; // these layouts use the whole building
   G.goals.index = GOALS.length; // goal rewards would distort the income figures
   G.goals.wonDay = 0;
   G.cash = 100000;

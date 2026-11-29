@@ -25,6 +25,14 @@ export async function loadAssets(onProgress = () => {}) {
   buildHitMap();
 }
 
+// Each casino's baked building is its own sheet (room, room_oasis, ...). Only the one on screen is kept.
+const ROOM_SHEETS = /^room/;
+export function ensureSheet(name) {
+  for (const k of Object.keys(atlas.img)) if (ROOM_SHEETS.test(k) && k !== name) delete atlas.img[k];
+  if (atlas.img[name] || !atlas.frames[name]) return Promise.resolve();
+  return loadImage(`assets/${name}.webp`).then(im => { atlas.img[name] = im; });
+}
+
 function buildHitMap() {
   const im = atlas.img.props, c = document.createElement('canvas');
   c.width = Math.ceil(im.width / HIT_SCALE); c.height = Math.ceil(im.height / HIT_SCALE);

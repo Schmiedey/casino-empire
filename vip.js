@@ -1,6 +1,7 @@
 // Jackpots on the slots and the high-roller (whale) experience: entourage, VIP lounge, comps.
 import { GameState, CATALOG, earn, fmtMoney, addPopup, objectAt } from './state.js';
-import { announce, jackpotBurst } from './fx.js';
+import { announce, jackpotBurst, fireworks } from './fx.js';
+import { chatter } from './chatter.js';
 import { sfx } from './sound.js';
 
 export const vipHooks = { notify: () => {} }; // wired up by main.js (importing economy.js here would be circular)
@@ -28,6 +29,9 @@ export function tryJackpot(guest, obj, bet) {
   }
   addPopup(guest.x, guest.y, `-${fmtMoney(pay)}`, '#ffd86a');
   jackpotBurst(obj, pay, fmtMoney);
+  fireworks(obj.x + obj.w / 2, obj.y + obj.h / 2, pay >= 5000 ? 8 : 5);
+  GameState.stats.jackpots = (GameState.stats.jackpots || 0) + 1;
+  chatter(`Jackpot! ${fmtMoney(pay)} at ${CATALOG[obj.type].name}. The whole room turns to look.`, 'good');
   vipHooks.notify(`Jackpot! A guest hit ${fmtMoney(pay)} at ${CATALOG[obj.type].name}`);
   return true;
 }
@@ -42,6 +46,8 @@ export function whaleArrives(whale, makeGuest) {
     crew.push(g);
   }
   announce('HIGH ROLLER', 'A whale and entourage have arrived');
+  GameState.stats.whales = (GameState.stats.whales || 0) + 1;
+  chatter('A whale just walked in, entourage in tow. Everyone wants a look.', 'good');
   sfx('vip');
   vipHooks.notify('A high roller has arrived with an entourage. Build a VIP corner (sofa + bar) near their table.');
   return crew;

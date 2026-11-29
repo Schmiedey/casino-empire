@@ -26,6 +26,7 @@ VARIANTS = {
     'cheater': dict(skin=2, hair='short', hc='black', top=(.03, .03, .04), bot=(.02, .02, .03), trench=True, hat='fedora', shades=True),
     'dealer': dict(skin=1, hair='pompadour', hc='brown', top=(.85, .84, .8), bot=(.012, .012, .016), vest=(.015, .015, .02), bow=True, garters=True),
     'guard': dict(skin=3, hair='short', hc='black', top=(.02, .05, .14), bot=(.012, .02, .05), guard_coat=True, cap='guard', badge=True),
+    'entertainer': dict(skin=2, hair='pompadour', hc='black', top=(.88, .85, .78), bot=(.012, .012, .016), jacket=True, lapel='satin', bow=True, pocket_square=(.7, .02, .02), shoe_style='spectator'),
     'janitor': dict(skin=4, hair='short', hc='brown', top=(.05, .3, .32), bot=(.05, .3, .32), cap='janitor', keys=True),
     
     # 1962 Vegas Legends

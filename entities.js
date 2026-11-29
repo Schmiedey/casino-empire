@@ -1,15 +1,21 @@
 // Autonomous guests: spawning, the NPC state machine, trash, and the shared Mover base class.
-import { GameState, CATALOG, ENTRANCE, GRID, floorWidth, isGame, hasDealer, betOf, edgeOf, earn, addPopup } from './state.js';
+import { GameState, CATALOG, ENTRANCE, GRID, SIDEWALK_Y, tileOpen, isGame, hasDealer, betOf, edgeOf, earn, addPopup } from './state.js';
 import { findPath, standTiles, toNodes, walkable } from './pathfinding.js';
 import { arrivalMult, whaleMult, wealthMult, decorMult } from './upgrades.js';
 import { crowdNow, guestCashMult, cheaterRate } from './events.js';
 import { sfx } from './sound.js';
+import { applyPersona, personaLikes, personaFinish, gripeOf } from './persona.js';
+import { layoutOf } from './layout.js';
+import { heistTick } from './heist.js';
+import { roomAppeal, loungeComfort } from './rooms.js';
+import { closedNow, trashMult } from './calls.js';
+import { ROOM_USE, itemLikes, onRound, drinkSpots, pickRoomVisit, finishRoomAmenity } from './roomitems.js';
 import { feedJackpot, tryJackpot, whaleArrives, whaleTick, whaleExit } from './vip.js';
 
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const SPEED = 1.7; // tiles per second at 1x
-const USE_TICKS = { drink_bar: 3, restroom: 4, atm: 2, cashier_cage: 3 };
+const SPEED = 2.4; // tiles per second at 1x (raised from 1.7 with the room plan: the building is bigger and walls route people through doorways)
+const USE_TICKS = { drink_bar: 3, restroom: 4, atm: 2, cashier_cage: 3, ...ROOM_USE };
 const CASHOUT_MIN = 40, BIG_WIN = 500; // winnings that send a guest to the cage / upset them if there is none
 export const capacityOf = o => CATALOG[o.type].capacity ?? 1;
 let nextId = 1;
@@ -34,7 +40,7 @@ function freeSeats(obj, self) {
 
 function isOpen(obj, self) {
   const def = CATALOG[obj.type];
-  if (def.requiresDealer && !hasDealer(obj)) return false;
+  if ((def.requiresDealer && !hasDealer(obj)) || closedNow(obj)) return false; // closedNow: fires, burst pipes, blackouts
   return obj.users.filter(u => u !== self).length < capacityOf(obj) && freeSeats(obj, self).length > 0;
 }
 
@@ -46,9 +52,10 @@ export function appealOf(obj) {
     const d = CATALOG[o.type];
     if (!d.appeal) continue;
     const dist = Math.hypot(o.x + o.w / 2 - obj.x - obj.w / 2, o.y + o.h / 2 - obj.y - obj.h / 2);
-    if (dist < 6) a += d.appeal * 0.12 * (1 - dist / 6);
+    const R = d.radius || 6;
+    if (dist < R) a += d.appeal * 0.12 * (1 - dist / R);
   }
-  a *= decorMult(obj);
+  a *= decorMult(obj) * layoutOf(obj).mult;
   if (obj.houseEdge != null) a *= clamp(1 + (0.08 - obj.houseEdge) * 4, 0.5, 1.5); // fair games draw crowds
   if (isGame(obj)) { // novelty fades: a floor of one machine type is less of a draw than a varied one
     const same = GameState.objects.reduce((n, o) => n + (o.type === obj.type ? 1 : 0), 0);
@@ -59,7 +66,7 @@ export function appealOf(obj) {
 
 export function spawnTrash(x, y) {
   const t = GameState.trash, tx = Math.floor(x), ty = Math.floor(y);
-  if (t.length >= 40 || tx < 0 || ty < 0 || tx >= floorWidth() || ty >= GRID) return;
+  if (t.length >= 40 || tx < 0 || ty < 0 || ty >= GRID || !tileOpen(tx, ty)) return;
   if (t.some(s => s.x === tx && s.y === ty)) return;
   t.push({ x: tx, y: ty, kind: Math.random() < 0.5 ? 'cup' : 'spill', claimed: false });
 }
@@ -114,7 +121,7 @@ export const VIP_SPRITES = [
 // ---- guest -----------------------------------------------------------------
 export class Guest extends Mover {
   constructor({ whale = false, cheater = false } = {}) {
-    super(0.15, ENTRANCE.y + 0.5);
+    super(ENTRANCE.x + 0.5, ENTRANCE.y + 0.9);
     this.id = nextId++;
     this.kind = 'guest';
     this.whale = whale; this.cheater = cheater; this.stolen = 0;
@@ -128,13 +135,14 @@ export class Guest extends Mover {
       state: 'ENTERING', intent: null, target: null, seat: null, using: false, timer: 0,
       atmUsed: false, exiting: false, dead: false, cooldown: { drink_bar: 0, restroom: 0 },
     });
+    if (!whale && !cheater) applyPersona(this);
     const pickSprite = () => {
       if (cheater) return 'cheater';
       if (whale) return VIP_SPRITES[Math.floor(Math.random() * VIP_SPRITES.length)];
       if (this.cash >= 1600 && Math.random() < 0.35) return VIP_SPRITES[Math.floor(Math.random() * VIP_SPRITES.length)];
       return GUEST_SPRITES[Math.floor(Math.random() * GUEST_SPRITES.length)];
     };
-    this.sprite = pickSprite();
+    this.sprite = this.regular?.sprite || pickSprite();
   }
 
   // -- targeting
@@ -168,13 +176,14 @@ export class Guest extends Mover {
   }
 
   chooseGame(exclude) {
-    const cands = GameState.objects.filter(o => isGame(o) && o !== exclude && betOf(o) <= this.cash && isOpen(o, this));
+    const cands = GameState.objects.filter(o => isGame(o) && o !== exclude && betOf(o) <= this.cash && isOpen(o, this) && itemLikes(this, o) > 0);
     const weight = o => {
       const bet = betOf(o);
       let w = appealOf(o) / (1 + Math.hypot(o.x + o.w / 2 - this.x, o.y + o.h / 2 - this.y) / 10);
       if (this.cash < bet * 4) w *= 0.4;
       w *= 1 + this.riskTolerance * bet / 100;
       if (this.whale && bet >= 100) w *= 3;
+      w *= personaLikes(this, o) * roomAppeal(o, this) * itemLikes(this, o);
       if (this.leader && this.leader.target === o) w *= 5; // entourage sticks with the whale
       return w;
     };
@@ -200,6 +209,7 @@ export class Guest extends Mover {
 
   startLeaving(why) {
     this.why ??= why; // the first reason sticks, for the Finance page's exit report
+    if (this.happiness < 35 && this.persona && !this.cashedOut) this.say(gripeOf(this), 'bad', 3);
     if (this.tryCashOut()) return;
     this.release();
     this.busy = false;
@@ -219,7 +229,8 @@ export class Guest extends Mover {
     exits[why] = (exits[why] || 0) + 1;
     if (this.thirst > 75) needs.thirst = (needs.thirst || 0) + 1;
     if (this.bladder > 80) needs.bladder = (needs.bladder || 0) + 1;
-    s.reputation = clamp(s.reputation + (clamp((this.happiness + 15) / 20, 0, 5) - s.reputation) * 0.025, 0, 5);
+    const weight = personaFinish(this);
+    s.reputation = clamp(s.reputation + (clamp((this.happiness + 15) / 20, 0, 5) - s.reputation) * 0.025 * weight, 0, 5);
     if (this.cheater && this.stolen > 0) s.stats.escaped = (s.stats.escaped || 0) + this.stolen;
     s.stats.visits++;
   }
@@ -231,7 +242,7 @@ export class Guest extends Mover {
     else if (this.intent === 'amenity') { this.using = true; this.timer = USE_TICKS[this.target.type] || 3; }
     else if (this.intent === 'leave') {
       if (this.exiting) this.finish();
-      else { this.exiting = true; this.path = [{ cx: -0.7, cy: ENTRANCE.y + 0.5, raw: true }]; }
+      else { this.exiting = true; this.path = [{ cx: ENTRANCE.x + 0.5, cy: SIDEWALK_Y, raw: true }]; }
     }
   }
 
@@ -242,15 +253,16 @@ export class Guest extends Mover {
 
   // -- simulation tick (500ms at 1x)
   tickSim() {
+    if (this.heist && heistTick(this)) return;
     const g = GameState;
-    this.thirst = Math.min(100, this.thirst + 1.1);
+    this.thirst = Math.min(100, this.thirst + 1.1 * (this.thirstRate || 1));
     this.bladder = Math.min(100, this.bladder + 0.8);
     if (this.thirst > 75) this.happiness -= 0.35;
     if (this.bladder > 80) this.happiness -= 0.35;
     this.happiness = clamp(this.happiness - Math.min(10, g.trash.length) * 0.03, 0, 100);
     if (this.calm > 0) { this.calm--; this.tilt = Math.max(0, this.tilt - 1.5); }
     for (const k in this.cooldown) if (this.cooldown[k] > 0) this.cooldown[k]--;
-    if (this.thirst > 70 && this.state !== 'LEAVING' && Math.random() < 0.03) spawnTrash(this.x, this.y);
+    if (this.thirst > 70 && this.state !== 'LEAVING' && Math.random() < 0.03 * trashMult()) spawnTrash(this.x, this.y);
     if (this.state === 'LEAVING') return;
     this.stay--;
     if (this.whale && this.state === 'GAMBLING') whaleTick(this);
@@ -260,7 +272,7 @@ export class Guest extends Mover {
 
     if (this.state === 'ENTERING') {
       if (this.stay <= 0 || !g.objects.some(isGame)) return this.startLeaving();
-      if (this.chooseGame()) return;
+      if (pickRoomVisit(this) || this.chooseGame()) return;
       const minBet = Math.min(...g.objects.filter(isGame).map(betOf));
       if (this.cash < minBet) return this.handleBroke();
       if (--this.patience <= 0) { this.happiness -= 8; this.startLeaving('waited'); }
@@ -280,14 +292,15 @@ export class Guest extends Mover {
   startAmenity(type) {
     if (Math.random() < 0.4) this.say(type === 'drink_bar' ? 'Thirsty' : 'Restroom');
     if (type === 'drink_bar' && this.cash < CATALOG.drink_bar.price) { this.cooldown[type] = 30; return false; }
-    if (this.goToNearest(type)) return true;
+    if (this.goToNearest(type === 'drink_bar' ? drinkSpots(this) : type)) return true;
     this.cooldown[type] = 20;
     return false;
   }
 
-  goToNearest(type) {
-    const objs = GameState.objects.filter(o => o.type === type && isOpen(o, this))
-      .sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y));
+  goToNearest(type) { // a type, or a list of types in order of preference
+    const pref = t => (Array.isArray(type) ? type.indexOf(t) * 3 : 0);
+    const objs = GameState.objects.filter(o => (Array.isArray(type) ? type.includes(o.type) : o.type === type) && isOpen(o, this))
+      .sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) + pref(a.type) - Math.hypot(b.x - this.x, b.y - this.y) - pref(b.type));
     return objs.some(o => this.goTo(o, 'amenity'));
   }
 
@@ -300,15 +313,16 @@ export class Guest extends Mover {
 
   finishAmenity() {
     const type = this.target.type, d = CATALOG[type];
+    if (finishRoomAmenity(this, this.target)) return this.decide();
     if (type === 'drink_bar') {
       if (this.cash >= d.price) { this.cash -= d.price; earn(d.price, 'drinks'); addPopup(this.x, this.y, `+$${d.price}`, '#a6ecbd'); sfx('glass'); }
       this.thirst = 0;
-      this.happiness = Math.min(100, this.happiness + 6);
+      this.happiness = Math.min(100, this.happiness + 6 + loungeComfort(this.target));
       this.riskTolerance = Math.min(1, this.riskTolerance + 0.05);
       if (Math.random() < 0.2) spawnTrash(this.x, this.y);
     } else if (type === 'restroom') {
       this.bladder = 0;
-      this.happiness = Math.min(100, this.happiness + 3);
+      this.happiness = Math.min(100, this.happiness + 3 + loungeComfort(this.target));
     } else if (type === 'atm') {
       this.cash += d.refill; this.initialCash += d.refill; this.atmUsed = true;
       earn(d.fee, 'fees'); addPopup(this.x, this.y, `+$${d.fee}`, '#a6ecbd');
@@ -328,7 +342,8 @@ export class Guest extends Mover {
     const obj = this.target, bet = Math.min(betOf(obj) * (this.vipRaise ? 2 : 1), this.cash);
     const edge = this.cheater ? -0.15 : edgeOf(obj);
     obj.rounds++;
-    if (Math.random() < 0.5 - edge / 2) {
+    const won = Math.random() < 0.5 - edge / 2;
+    if (won) {
       this.cash += bet; earn(-bet, 'payout'); obj.profit -= bet;
       this.happiness = Math.min(100, this.happiness + 10);
       this.tilt = Math.max(0, this.tilt - 8);
@@ -346,6 +361,7 @@ export class Guest extends Mover {
       addPopup(this.x, this.y, `+$${bet}`, '#a6ecbd');
     }
     this.happiness = clamp(this.happiness + (0.08 - edgeOf(obj)) * 15, 0, 100);
+    onRound(this, obj, won, bet);
 
     if (this.tilt > 90) { this.say('Tilted', 'bad'); this.happiness -= 10; return this.startLeaving('tilted'); }
     if (this.happiness < 8) return this.startLeaving('unhappy');

@@ -1,13 +1,18 @@
 // The license track: a linear chain of goals with cash rewards, ending in a win.
+import { owned, starsOf, lockReason, otherAssets, chainHooks } from './chain.js';
+import { PROPERTY_ORDER } from './properties.js';
 import { GameState, CATALOG, RESEARCH, hasDealer, earn, fmtMoney } from './state.js';
 import { sfx } from './sound.js';
 
 export const WIN_WORTH = 1000000;
 const WIN_STARS = 3.5;
 
-export const assetValue = () => GameState.objects.reduce((n, o) => n + CATALOG[o.type].cost * 0.5, 0); // what selling everything would raise
+export const assetValue = () => GameState.objects.reduce((n, o) => n + CATALOG[o.type].cost * 0.5, 0) + otherAssets(); // what selling everything would raise, other casinos included
 export const netWorth = () => GameState.cash + assetValue();
 
+const ownsProp = id => () => (owned().includes(id) ? { pct: 1, text: 'Owned' } : { pct: 0, text: lockReason(id) || 'For sale on the Casinos tab' });
+const starsAt = (id, goal) => () => ({ pct: owned().includes(id) ? ratio(starsOf(id), goal) : 0, text: owned().includes(id) ? `${starsOf(id).toFixed(1)} / ${goal.toFixed(1)}★` : 'Buy it first' });
+chainHooks.worth = () => netWorth();
 const ratio = (cur, goal) => Math.max(0, Math.min(1, cur / goal));
 const worth = goal => () => ({ pct: ratio(netWorth(), goal), text: `${fmtMoney(netWorth())} / ${fmtMoney(goal)}` });
 const stars = goal => () => ({ pct: ratio(GameState.reputation, goal), text: `${GameState.reputation.toFixed(1)} / ${goal.toFixed(1)}★` });
@@ -33,10 +38,16 @@ export const GOALS = [
   { name: 'Casino Empire', desc: `Hold a ${fmtMoney(WIN_WORTH)} net worth and ${WIN_STARS}★ at the same time`, reward: 100000, license: 'Casino Empire', win: true,
     progress: () => ({ pct: Math.min(ratio(netWorth(), WIN_WORTH), ratio(GameState.reputation, WIN_STARS)), text: `${fmtMoney(netWorth())} · ${GameState.reputation.toFixed(1)}★` }) },
   // After the win the game carries on; these are for players who keep building.
+  { name: 'A Second Casino', desc: 'Buy The Oasis (Casinos tab, in the office)', reward: 100000, progress: ownsProp('oasis') },
   { name: 'Standing Room Only', desc: 'Have 75 guests on the floor at once', reward: 150000,
     progress: () => ({ pct: ratio(GameState.guests.length, 75), text: `${GameState.guests.length} / 75 guests` }) },
-  { name: 'Four Star Casino', desc: 'Reach a 4.0★ reputation', reward: 200000, license: 'Grand Casino Charter', progress: stars(4) },
+  { name: 'Four Star Oasis', desc: 'Get The Oasis to a 4.0★ reputation', reward: 200000, license: 'Grand Casino Charter', progress: starsAt('oasis', 4) },
+  { name: 'The Grand Meridian', desc: 'Buy The Grand Meridian', reward: 300000, progress: ownsProp('meridian') },
   { name: 'Eight Figures', desc: 'Reach a net worth of $10,000,000', reward: 500000, license: 'Legend of the Strip', progress: worth(10000000) },
+  { name: 'Empire of the Desert', desc: 'A $25,000,000 net worth, with all three casinos at 4.0★', reward: 1000000, license: 'King of Las Vegas', progress: () => {
+    const low = Math.min(...PROPERTY_ORDER.map(starsOf));
+    return { pct: Math.min(ratio(netWorth(), 25e6), ratio(low, 4)), text: `${fmtMoney(netWorth())} · lowest ${low.toFixed(1)}★` };
+  } },
 ];
 
 export const currentGoal = () => GOALS[GameState.goals.index] || null;

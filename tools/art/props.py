@@ -247,6 +247,65 @@ def sofa():
         box(.18, .68, .22, x, 0, .08, velvet, bevel=.04)
 
 
+def car(paint):
+    """A two-tone 1957 sedan, nose toward +X, two tiles long."""
+    P = palette()
+    body = mat(f'carpaint{paint}', paint, .18, clear=1.)
+    roof = mat('carroof', (.85, .82, .75), .25, clear=1.)
+    glass = mat('carglass', (.02, .04, .06), .05, clear=1.)
+    chrome = mat('chrome', (.9, .9, .92), .12, 1.)
+    tyre = mat('tyre', (.02, .02, .02), .8)
+    white = mat('whitewall', (.9, .88, .84), .6)
+    head = mat('headlamp', (1, .95, .8), .2, emit=(1, .92, .7), power=10.)
+    tail = mat('taillamp', (.6, .02, .02), .3, emit=(1, .05, .05), power=6.)
+    for x in (-.58, .62):
+        for y in (-.34, .34):
+            cyl(.15, .12, x, y, .15, tyre, rot=(math.pi / 2, 0, 0), seg=20)
+            cyl(.09, .125, x, y, .15, white, rot=(math.pi / 2, 0, 0), seg=20)
+    box(1.92, .74, .26, 0, 0, .14, body, bevel=.08)
+    box(1.7, .76, .03, 0, 0, .27, chrome, bevel=.01)          # side trim
+    box(.92, .64, .24, -.12, 0, .38, glass, bevel=.09)        # cabin glass
+    box(.84, .58, .035, -.14, 0, .6, roof, bevel=.015)
+    for y in (-.3, .3):                                       # tailfins
+        box(.42, .06, .12, -.78, y, .36, body, bevel=.03)
+        sph(.04, -.96, y, .34, tail, seg=10)
+    for x, m in ((.98, head), (-.98, tail)):
+        tube([(x, -.36, .17), (x, .36, .17)], .03, chrome)    # bumpers
+    for y in (-.25, .25):
+        sph(.055, .97, y, .3, head, seg=12)
+
+
+def sign(tier):
+    """The casino's sign on the sidewalk: grows from a lit board to a starburst tower as the stars rise."""
+    P = palette()
+    neon_red = mat('signred', (1, .2, .25), .3, emit=(1, .15, .2), power=9.)
+    neon_gold = mat('signgold', (1, .78, .35), .3, emit=(1, .7, .3), power=8.)
+    h = (1.6, 2.8, 4.0)[tier - 1]
+    cyl(.08, h * .35, 0, 0, 0, P['black'], seg=12)
+    box(.5, .2, h * .65, 0, 0, h * .35, P['walnut_dk'], bevel=.02)
+    for x in (-.25, .25):
+        box(.03, .23, h * .65, x, 0, h * .35, P['brass'], bevel=0)
+    letters = 'CASINO'
+    step = h * .58 / len(letters)
+    for i, ch in enumerate(letters):
+        text(ch, step * .8, 0, -.11, h * .97 - step * (i + .5), neon_red, depth=.01)
+    for i in range(int(h * 6)):
+        z = h * .36 + i * (h * .62) / int(h * 6)
+        for x in (-.21, .21):
+            sph(.018, x, -.11, z, P['bulb'], seg=8)
+    if tier >= 2:  # a cabinet across the pylon
+        box(1.3, .24, .32, 0, 0, h * .3, P['black'], bevel=.02)
+        text('EMPIRE', .2, 0, -.13, h * .3 + .16, neon_gold, depth=.01)
+        for i in range(14):
+            sph(.016, -.6 + i * .092, -.13, h * .3 + .02, P['bulb'], seg=8)
+            sph(.016, -.6 + i * .092, -.13, h * .3 + .3, P['bulb'], seg=8)
+    if tier >= 3:  # starburst on top
+        sph(.16, 0, 0, h + .15, neon_gold, seg=16)
+        for k in range(12):
+            a = k * math.pi / 6
+            tube([(0, 0, h + .15), (math.cos(a) * .55, -.02, h + .15 + math.sin(a) * .55)], .018, neon_gold)
+
+
 def cup():
     P = palette()
     cyl(.05, .13, z=.05, m=mat('paper', (.85, .8, .72), .6), r2=.07, rot=(math.pi / 2 - .1, 0, .7), seg=16)
@@ -272,4 +331,20 @@ PROPS = {
     'lounge_sofa': (sofa, 2, 1, 512),
     'trash_cup': (cup, 1, 1, 192),
     'trash_spill': (spill, 1, 1, 192),
+    # street dressing, drawn by street.js rather than placed by the player
+    'car_teal': (lambda: car((.04, .42, .42)), 2, 1, 512),
+    'car_cherry': (lambda: car((.5, .02, .05)), 2, 1, 512),
+    'sign_1': (lambda: sign(1), 1, 1, 512),
+    'sign_2': (lambda: sign(2), 1, 1, 768),
+    'sign_3': (lambda: sign(3), 1, 1, 1024),
 }
+# Camera height for tall props, so the whole thing fits the frame (default .55).
+TARGET_Z = {'sign_1': .8, 'sign_2': 1.3, 'sign_3': 1.9}
+# Only these facings are rendered for props that never rotate freely (default: all four).
+ROTS = {'car_teal': (0, 2), 'car_cherry': (0, 2), 'sign_1': (0,), 'sign_2': (0,), 'sign_3': (0,)}
+
+# Room items and stage acts live in their own file to keep this one readable.
+from props_rooms import ROOM_PROPS, ROOM_TARGET_Z, ROOM_ROTS  # noqa: E402 (needs the helpers above)
+PROPS.update(ROOM_PROPS)
+TARGET_Z.update(ROOM_TARGET_Z)
+ROTS.update(ROOM_ROTS)

@@ -1,6 +1,8 @@
 // Daily rhythm: the crowd curve over 24 hours, plus random events that shake up a day.
 import { GameState, isGame, earn, fmtMoney, diff } from './state.js';
 import { netWorth } from './goals.js';
+import { rivalName } from './rival.js';
+import { dailyMod } from './daily.js';
 
 export const eventHooks = { fire: () => {} }; // wired up by economy.js (importing it here would be circular)
 
@@ -44,11 +46,11 @@ function poach() {
   const staff = GameState.staff;
   if (staff.length < 2) return null;
   const who = staff[Math.floor(Math.random() * staff.length)];
-  if (GameState.research.done.staff_training && Math.random() < 0.6) return `A rival casino tried to poach your ${who.role}, but staff training kept them loyal`;
+  if (GameState.research.done.staff_training && Math.random() < 0.6) return `${rivalName()} tried to poach your ${who.role}, but staff training kept them loyal`;
   GameState.stats.poached = (GameState.stats.poached || 0) + 1;
   GameState.stats.peakStaff = staff.length;
   eventHooks.fire(who);
-  return `A rival casino poached one of your ${who.role}s. Hire a replacement from the Staff chip`;
+  return `${rivalName()} poached one of your ${who.role}s. Hire a replacement from the Staff chip`;
 }
 
 export const EVENTS = {
@@ -63,8 +65,10 @@ export const EVENTS = {
 
 export const crowdSlot = () => CROWD.find(c => GameState.timeOfDay / 60 < c.to);
 export const eventNow = () => (GameState.event ? EVENTS[GameState.event.id] : null);
+// 3 AM to noon: the dead hours and the quiet morning, which the player can skip (main.js skipQuiet).
+export const quietHours = () => { const h = GameState.timeOfDay / 60; return h >= 3 && h < 12; };
 export const crowdNow = () => crowdSlot().mult * (eventNow()?.crowd ?? 1);
-export const cheaterRate = () => eventNow()?.cheaters ?? BASE_CHEATER_RATE;
+export const cheaterRate = () => (eventNow()?.cheaters ?? BASE_CHEATER_RATE) * (dailyMod('shady') ? 3 : 1);
 export const guestCashMult = () => eventNow()?.cash ?? 1;
 
 // Called once per in-game hour. Returns a message for the player, if any.

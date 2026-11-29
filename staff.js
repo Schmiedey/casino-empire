@@ -1,16 +1,27 @@
 // Hired staff: dealers run tables, guards patrol and catch cheaters, janitors clean trash.
-import { GameState, ENTRANCE, GRID, floorWidth, earn, addPopup, objectAt } from './state.js';
+import { GameState, ENTRANCE, GRID, randomOpenTile, earn, addPopup, objectAt } from './state.js';
 import { Mover, dealerTile } from './entities.js';
 import { findPath, toNodes, walkable } from './pathfinding.js';
 import { sfx } from './sound.js';
+import { chatter } from './chatter.js';
 
 let nextId = 10000;
+// Saved staff keep their id (their name and trait hang off it, stafflife.js) and hours on the floor.
+export const packStaff = st => ({ role: st.role, id: st.id, hours: Math.round((st.hours || 0) * 100) / 100 });
+export function unpackStaff(d) {
+  const st = new Staff(d.role || d); // older saves stored just the role
+  if (d.id) { st.id = d.id; nextId = Math.max(nextId, d.id + 1); }
+  st.hours = d.hours || 0;
+  return st;
+}
 
 export class Staff extends Mover {
   constructor(role) {
-    super(0.15, ENTRANCE.y + 0.5);
-    Object.assign(this, { id: nextId++, kind: 'staff', role, tilt: 0, table: null, atPost: false, job: null, timer: 0, idle: 0, chase: null, sprite: role });
+    super(ENTRANCE.x + 0.5, ENTRANCE.y + 0.9);
+    Object.assign(this, { id: nextId++, kind: 'staff', role, tilt: 0, table: null, atPost: false, job: null, timer: 0, idle: 0, chase: null, sprite: role === 'manager' ? 'mogul' : role });
   }
+
+  get posted() { return this.role === 'dealer' || this.role === 'entertainer'; } // works one table or piano
 
   walk(tiles) { this.path = toNodes(tiles); }
 
@@ -30,7 +41,7 @@ export class Staff extends Mover {
   }
 
   onArrive() {
-    if (this.role === 'dealer') {
+    if (this.posted) {
       this.atPost = true; this.busy = true;
       if (this.table) this.faceToward(this.table.x + this.table.w / 2, this.table.y + this.table.h / 2);
     }
@@ -38,7 +49,7 @@ export class Staff extends Mover {
   }
 
   onBlocked() {
-    if (this.role === 'dealer') this.goToPost();
+    if (this.posted) this.goToPost();
     else {
       this.path = [];
       if (this.job) { this.job.claimed = false; this.job = null; }
@@ -46,8 +57,8 @@ export class Staff extends Mover {
   }
 
   tickSim() {
-    if (this.role === 'dealer') this.tickDealer();
-    else if (this.role === 'guard') this.tickGuard();
+    if (this.posted) this.tickDealer();
+    else if (this.role === 'guard' || this.role === 'manager') this.tickGuard(); // the manager walks the floor too
     else this.tickJanitor();
   }
 
@@ -66,7 +77,8 @@ export class Staff extends Mover {
     for (const guest of g.guests) {
       if (Math.hypot(guest.x - this.x, guest.y - this.y) < 3.5) guest.calm = 2;
     }
-    if (!this.chase || this.chase.dead || !this.chase.cheater) {
+    if (this.role === 'manager') this.chase = null;
+    else if (!this.chase || this.chase.dead || !this.chase.cheater) {
       this.chase = g.guests.find(c => c.cheater && !c.dead && Math.hypot(c.x - this.x, c.y - this.y) < 8 && Math.random() < 0.5) || null;
     }
     const c = this.chase;
@@ -80,6 +92,8 @@ export class Staff extends Mover {
         c.startLeaving();
         this.say('Got one');
         g.stats.caught++;
+        if (c.robber) g.stats.robbersCaught = (g.stats.robbersCaught || 0) + 1;
+        chatter(c.robber ? `A guard tackled one of the robbers${loot ? ` and got $${loot.toLocaleString('en-US')} back` : ''}.` : `Security collared a card cheat${loot ? ` and recovered $${loot}` : ''}.`, 'good');
         this.chase = null; this.path = []; this.idle = 3;
         return;
       }
@@ -90,7 +104,7 @@ export class Staff extends Mover {
     if (this.path.length) return;
     if (this.idle-- > 0) return;
     for (let i = 0; i < 8; i++) {
-      const x = Math.floor(Math.random() * floorWidth()), y = Math.floor(Math.random() * GRID);
+      const { x, y } = randomOpenTile();
       if (!walkable(x, y)) continue;
       const p = findPath(this.tx, this.ty, [{ x, y }]);
       if (p && p.length) { this.walk(p); this.idle = 2 + Math.floor(Math.random() * 4); return; }

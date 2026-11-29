@@ -1,5 +1,5 @@
 # Blender entry point: blender -b --factory-startup -P tools/art/render.py -- <groups> [only=name,name]
-# Groups: props people room hero icons. Raw frames and anchors go to tools/art/out for pack.py.
+# Groups: props people room hero icons title. Raw frames and anchors go to tools/art/out for pack.py.
 import bpy, sys, os, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C
@@ -10,7 +10,9 @@ import room as RM
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 only = next((a[5:].split(',') for a in argv if a.startswith('only=')), None)
-groups = [a for a in argv if not a.startswith(('only=', 'pct='))]
+groups = [a for a in argv if not a.startswith(('only=', 'pct=', 'prop=', 'tag='))]
+# tag=name: a look-development render, saved as <key>_<tag>.png and left out of meta.json so pack.py ignores it.
+TAG = next((a[4:] for a in argv if a.startswith('tag=')), None)
 
 
 def render_props():
@@ -23,7 +25,7 @@ def render_props():
         C.clear_props()
         for o in [o for o in bpy.data.objects if o.type == 'CAMERA']:
             bpy.data.objects.remove(o)
-        cam = C.iso_camera(res, res, target=(0, 0, .55 if res > 192 else .05))
+        cam = C.iso_camera(res, res, target=(0, 0, PR.TARGET_Z.get(name, .55 if res > 192 else .05)))
         fn()
         subjects = [o for o in bpy.data.objects if o.type not in ('CAMERA', 'LIGHT', 'EMPTY')]
         pivot = bpy.data.objects.new('pivot', None)
@@ -33,7 +35,7 @@ def render_props():
         bpy.ops.mesh.primitive_plane_add(size=12)
         catcher = bpy.context.active_object
         catcher.is_shadow_catcher = True
-        rots = range(1) if name.startswith('trash') else range(4)
+        rots = range(1) if name.startswith('trash') else PR.ROTS.get(name, range(4))
         for rot in rots:
             pivot.rotation_euler = (0, 0, -rot * math.pi / 2)
             bpy.context.view_layer.update()
@@ -77,35 +79,90 @@ def render_people():
         C.save_meta()
 
 
+# Which casino the room group bakes: prop=oasis (default empire). Bigger casinos are framed wider and
+# rendered at DENSITY of the empire's pixels per unit, so the image stays a sensible size.
+PROP = next((a[5:] for a in argv if a.startswith('prop=')), 'empire')
+DENSITY = {'empire': 1, 'oasis': 1, 'meridian': .8}
+
+
+MASK = 'mask' in argv  # room group: render the floor mask instead of the beauty bake
+
+
+def floor_mask():
+    """Flat colours instead of the lit bake: each room's carpet in its own pure colour (red, green, blue,
+    yellow in ROOMS order), everything else a holdout, so whatever stands in front of a floor cuts it out.
+    themes.js tints exactly these pixels."""
+    s = bpy.context.scene
+    s.cycles.samples = 1
+    s.cycles.use_denoising = False
+    s.render.filter_size = 0.01
+    s.view_settings.view_transform = 'Standard'
+    s.view_settings.look = 'None'
+    colors = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0)]
+    flat = {}
+    for i, (name, *_rest) in enumerate(RM.ROOMS):
+        m = bpy.data.materials.new(f'mask_{name}')
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        em = nt.nodes.new('ShaderNodeEmission')
+        em.inputs['Color'].default_value = (*colors[i], 1)
+        out = nt.nodes.new('ShaderNodeOutputMaterial')
+        nt.links.new(em.outputs['Emission'], out.inputs['Surface'])
+        flat[name] = m
+    hold = bpy.data.materials.new('mask_holdout')
+    hold.use_nodes = True
+    hold.node_tree.nodes.clear()
+    h = hold.node_tree.nodes.new('ShaderNodeHoldout')
+    o = hold.node_tree.nodes.new('ShaderNodeOutputMaterial')
+    hold.node_tree.links.new(h.outputs['Holdout'], o.inputs['Surface'])
+    for ob in bpy.data.objects:
+        if ob.type == 'LIGHT':
+            ob.hide_render = True
+        if not hasattr(ob.data, 'materials'):
+            continue
+        for slot in ob.material_slots:
+            slot.material = flat.get(slot.material.name if slot.material else '', hold)
+        if not ob.material_slots:
+            ob.data.materials.append(hold)
+
+
 def render_room():
     C.setup_engine(220, gpu=True)
     C.clear_scene()
+    RM.use(PROP)
     RM.build_shell()
     RM.lights_for_room()
-    res_x, res_y = 4096, 2560
-    # keep room pixels per unit at the sprite scale's 5/6 so the bake stays under 4K wide
-    cam = C.iso_camera(res_x, res_y, target=(12, -12, .3))
-    cam.data.ortho_scale = 38
+    if MASK:
+        floor_mask()
+    if TAG:  # look development: dress the main floor so the whole look can be judged
+        place(HERO_LAYOUT)
+    k = RM.GRID / 24
+    res_x, res_y = round(4096 * k * DENSITY[PROP]), round(2816 * k * DENSITY[PROP])
+    # keep room pixels per unit at the sprite scale's 5/6 (empire: under 4K wide)
+    # the frame takes in the street along the front, so it is centred lower and a little wider
+    cam = C.iso_camera(res_x, res_y, target=(RM.GRID / 2, -(RM.GRID / 2 + 3.5), .3))
+    cam.data.ortho_scale = 44 * k
     bpy.context.view_layer.update()
-    s = 4096 / 38
-    meta['room'] = {'anchor': C.anchor_px(cam), 'res': 4096, 'ppu': s}
+    s = res_x / (44 * k)
+    key = ('room' if PROP == 'empire' else f'room_{PROP}') + ('_mask' if MASK else '') + (f'_{TAG}' if TAG else '')
+    meta[key] = {'anchor': C.anchor_px(cam), 'res': res_x, 'ppu': s}
     for arg in argv:
         if arg.startswith('pct='):
             bpy.context.scene.render.resolution_percentage = int(arg[4:])
             bpy.context.scene.cycles.samples = 48
-    C.render_to('room')
-    C.save_meta()
+    C.render_to(key)
+    if not TAG:
+        C.save_meta()
 
 
-def render_hero():
-    C.setup_engine(256, gpu=True)
-    C.clear_scene()
-    RM.build_shell()
-    RM.lights_for_room()
-    layout = [('roulette_table', 10, -9), ('blackjack_table', 14, -13), ('blackjack_table', 6, -12), ('poker_table', 9, -15),
-              ('drink_bar', 3, -6), ('lounge_sofa', 18, -9), ('decor_plant', 20, -12), ('decor_plant', 13, -5)]
-    for i in range(7):
-        layout.append(('slot_machine' if i % 3 else 'diamond_slot', 4 + i * 1.3, -2.2))
+HERO_LAYOUT = [('roulette_table', 10, -16), ('blackjack_table', 14, -20), ('blackjack_table', 6, -19), ('poker_table', 9, -22),
+               ('drink_bar', 3, -15.5), ('lounge_sofa', 18, -16), ('decor_plant', 20, -19), ('decor_plant', 13, -13.2)] + \
+              [('slot_machine' if i % 3 else 'diamond_slot', 4 + i * 1.3, -13.4) for i in range(7)]
+
+
+def place(layout):
+    """Builds props into the room scene at Blender (x, y) positions."""
     for name, x, y in layout:
         before = set(bpy.data.objects)
         PR.PROPS[name][0]()
@@ -115,13 +172,45 @@ def render_hero():
             if o.parent is None:
                 o.parent = p
         p.location = (x, y, 0)
+
+
+def render_hero():
+    C.setup_engine(256, gpu=True)
+    C.clear_scene()
+    RM.build_shell()
+    RM.lights_for_room()
+    # on the main floor (game y 12 to 24), looking in from the Strip toward the Lounge and the Showroom stage
+    layout = HERO_LAYOUT
+    place(layout)
     RM.ceiling(C.palette())
-    C.set_world((.2, .13, .1), .12)
+    C.set_world((.55, .55, .6), .5)
     RM.hero_camera()
     s = bpy.context.scene
     s.render.resolution_x, s.render.resolution_y = 1920, 1080
     s.render.film_transparent = False
     C.render_to('hero')
+
+
+def render_title():
+    """The title screen: the neon sign logo in three states, then the dusk key art (title.py)."""
+    import title as T
+    pct = next((int(a[4:]) for a in argv if a.startswith('pct=')), 100)
+    for state in ('off', 'a', 'b'):
+        if only and f'logo_{state}' not in only:
+            continue
+        C.setup_engine(96 if pct == 100 else 24)
+        C.clear_scene()
+        T.logo(state)
+        T.logo_lights(state != 'off')
+        T.logo_camera()
+        bpy.context.scene.render.resolution_percentage = pct
+        C.render_to(f'logo_{state}')
+    if not only or 'keyart' in only:
+        C.setup_engine(256 if pct == 100 else 48, gpu=True)
+        C.clear_scene()
+        T.keyart(place, HERO_LAYOUT, PR, PE, RM)
+        bpy.context.scene.render.resolution_percentage = pct
+        C.render_to('keyart')
 
 
 def render_icons():
@@ -183,14 +272,22 @@ def render_icons():
         C.cyl(.19, .012, 0, .01, .56, hat_col, seg=24, rot=(.1, -.12, 0)).scale = (1.05, 1.2, 1)
         C.cyl(.11, .09, 0, 0, .57, hat_col, r2=.095, seg=20, rot=(.1, -.12, 0)).scale = (.92, 1.05, 1)
         C.cyl(.112, .02, 0, 0, .58, p['red'], seg=20, rot=(.1, -.12, 0)).scale = (.93, 1.06, 1)
-    icons = {'build': PR.palm, 'games': PR.PROPS['slot_machine'][0], 'amenities': cocktail, 'staff': bust, 'wardrobe': wardrobe, 'finance': chips, 'research': book, 'goals': trophy}
+    def rope():
+        p = P()
+        velvet = C.mat('rope_velvet', (.35, .01, .04), .6)
+        for x in (-.4, .4):
+            C.cyl(.12, .04, x, 0, 0, p['brass'], seg=24)
+            C.cyl(.035, .7, x, 0, .04, p['brass'], seg=16)
+            C.sph(.07, x, 0, .76, p['brass'], seg=16)
+        C.tube([(-.4, 0, .66), (0, -.02, .42), (.4, 0, .66)], .04, velvet)
+    icons = {'rooms': rope, 'build': PR.palm, 'games': PR.PROPS['slot_machine'][0], 'amenities': cocktail, 'staff': bust, 'wardrobe': wardrobe, 'finance': chips, 'research': book, 'goals': trophy}
     for name, fn in icons.items():
         C.clear_props()
         for o in [o for o in bpy.data.objects if o.type == 'CAMERA']:
             bpy.data.objects.remove(o)
-        ht = {'build': .5, 'games': .72, 'amenities': .5, 'staff': .75, 'wardrobe': .4, 'finance': .3, 'research': .08, 'goals': .4}[name]
+        ht = {'rooms': .4, 'build': .5, 'games': .72, 'amenities': .5, 'staff': .75, 'wardrobe': .4, 'finance': .3, 'research': .08, 'goals': .4}[name]
         cam = C.iso_camera(256, 256, target=(0, 0, ht))
-        cam.data.ortho_scale = {'build': 1.6, 'games': 1.9, 'amenities': 1.35, 'staff': .9, 'wardrobe': .92, 'finance': 1.3, 'research': 1.35, 'goals': 1.3}[name]
+        cam.data.ortho_scale = {'rooms': 1.3, 'build': 1.6, 'games': 1.9, 'amenities': 1.35, 'staff': .9, 'wardrobe': .92, 'finance': 1.3, 'research': 1.35, 'goals': 1.3}[name]
         fn()
         for l in C.LIGHTS:
             l.hide_render = False
@@ -198,4 +295,4 @@ def render_icons():
 
 
 for g in groups:
-    {'props': render_props, 'people': render_people, 'room': render_room, 'hero': render_hero, 'icons': render_icons}[g]()
+    {'props': render_props, 'people': render_people, 'room': render_room, 'hero': render_hero, 'icons': render_icons, 'title': render_title}[g]()

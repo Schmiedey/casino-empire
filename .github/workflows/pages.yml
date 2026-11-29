@@ -22,7 +22,7 @@ jobs:
       - name: Collect the playable files
         run: |
           mkdir _site
-          cp index.html style.css favicon.svg og.jpg *.js _site/
+          cp index.html style.css theme.css title.css favicon.svg og.jpg *.js _site/
           cp -r assets _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -1,7 +1,7 @@
 // Grid A* (8-directional, no corner cutting) that routes around placed objects.
-import { GRID, objectAt, floorWidth } from './state.js';
+import { GRID, objectAt, tileOpen, canStep, roomAt } from './state.js';
 
-export const walkable = (x, y) => x >= 0 && y >= 0 && x < floorWidth() && y < GRID && !objectAt(x, y);
+export const walkable = (x, y) => x >= 0 && y >= 0 && x < GRID && y < GRID && tileOpen(x, y) && !objectAt(x, y);
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -62,7 +62,11 @@ export function findPath(sx, sy, goals) {
     for (const [dx, dy] of DIRS) {
       const x = n.x + dx, y = n.y + dy;
       if (!walkable(x, y)) continue;
-      if (dx && dy && (!walkable(n.x + dx, n.y) || !walkable(n.x, n.y + dy))) continue;
+      if (dx && dy) { // diagonals never cut a corner or pass through a wall
+        if (!walkable(n.x + dx, n.y) || !walkable(n.x, n.y + dy)) continue;
+        const r = roomAt(n.x, n.y);
+        if (roomAt(x, y) !== r || roomAt(n.x + dx, n.y) !== r || roomAt(n.x, n.y + dy) !== r) continue;
+      } else if (!canStep(n.x, n.y, x, y)) continue;
       const g = n.g + (dx && dy ? 1.414 : 1), k = y * GRID + x;
       if (best.has(k) && best.get(k) <= g) continue;
       best.set(k, g);

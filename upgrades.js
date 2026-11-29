@@ -1,5 +1,11 @@
 // Extra ways to spend money: timed promotions, table renovations and the effects of the late research perks.
+import { visitorArrivals } from './visitors.js';
+import { rivalMoveWhales } from './rivalmoves.js';
+import { callArrivals, callWhales, callWealth } from './calls.js';
 import { GameState, CATALOG, earn, fmtMoney, diff } from './state.js';
+import { storyArrivals, storyWhales } from './story.js';
+import { rivalArrivals } from './rival.js';
+import { roomArrivals } from './rooms.js';
 
 export const PROMOS = {
   radio: { name: 'Radio Spot', cost: 2500, hours: 12, arrivals: 1.3, whales: 1, blurb: '+30% guest arrivals for 12 hours' },
@@ -14,9 +20,9 @@ const done = id => !!GameState.research.done[id];
 const promo = () => (GameState.promo ? PROMOS[GameState.promo.id] : null);
 
 // Multipliers other systems read.
-export const arrivalMult = () => (done('neon_sign') ? 1.25 : 1) * (promo()?.arrivals ?? 1);
-export const whaleMult = () => promo()?.whales ?? 1;
-export const wealthMult = () => (done('valet') ? 1.15 : 1);
+export const arrivalMult = () => (done('neon_sign') ? 1.25 : 1) * (promo()?.arrivals ?? 1) * storyArrivals() * rivalArrivals() * roomArrivals() * callArrivals() * visitorArrivals();
+export const whaleMult = () => (promo()?.whales ?? 1) * storyWhales() * callWhales() * rivalMoveWhales();
+export const wealthMult = () => (done('valet') ? 1.15 : 1) * callWealth();
 export const decorMult = obj => (done('plush_carpet') ? 1.1 : 1) * (1 + APPEAL_PER_LEVEL * (obj.level || 0));
 
 export function buyPromo(id) {

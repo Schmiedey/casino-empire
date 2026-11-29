@@ -2,7 +2,7 @@
 import { TILE_W, TILE_H } from './state.js';
 
 export const camera = { x: 0, y: 0, zoom: 1 };
-export const MIN_ZOOM = 0.35;
+export const MIN_ZOOM = 0.25; // low enough to see the whole of the biggest casino
 export const MAX_ZOOM = 2.5;
 export const clampZoom = z => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
 

@@ -1,16 +1,32 @@
 // Money and management: hiring, wages, upkeep, staffing alerts, research and bankruptcy.
+import { visitorsHour } from './visitors.js';
+import { rivalMovesHour } from './rivalmoves.js';
+import { callsHour, callsTick } from './calls.js';
 import { promoHour } from './upgrades.js';
-import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, nextWing, earn, closeHour, isGame, hasDealer, fmtMoney, diff } from './state.js';
-import { Staff } from './staff.js';
+import { storyHour, storyWageMult } from './story.js';
+import { rivalHour } from './rival.js';
+import { nightly } from './nightly.js';
+import { heistHour } from './heist.js';
+import { roomsHour } from './rooms.js';
+import { dailyHour } from './daily.js';
+import { checkTrophies } from './trophies.js';
+import { actHour, roomItemsTick, raceHour } from './roomitems.js';
+import { chainHour, chainHooks } from './chain.js';
+import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, nextWing, earn, closeHour, isGame, hasDealer, fmtMoney, diff, postRole } from './state.js';
+import { Staff, packStaff, unpackStaff } from './staff.js';
 import { rollEvents, eventHooks } from './events.js';
 import { checkGoals, assetValue } from './goals.js';
 
 export const hooks = { notify: () => {}, bankrupt: () => {}, win: () => {} }; // wired up by main.js
 
-export const wageOf = role => STAFF_TYPES[role].wage * (GameState.research.done.staff_training ? 0.85 : 1) * diff().costs;
+export const wageOf = role => STAFF_TYPES[role].wage * (GameState.research.done.staff_training ? 0.85 : 1) * diff().costs * storyWageMult();
+
+chainHooks.makeStaff = unpackStaff;
+chainHooks.packStaff = packStaff;
 
 export function hire(role) {
   const t = STAFF_TYPES[role];
+  if (t.unique && GameState.staff.some(s => s.role === role)) return { ok: false, reason: `This casino already has a ${t.name.toLowerCase()}` };
   if (GameState.cash < t.hire) return { ok: false, reason: 'Not enough cash' };
   earn(-t.hire, 'capex');
   GameState.staff.push(new Staff(role));
@@ -35,9 +51,10 @@ export function fire(staff) {
 eventHooks.fire = fire;
 
 function assignDealers() {
-  const tables = GameState.objects.filter(o => CATALOG[o.type].requiresDealer && !o.dealer);
+  const open = GameState.objects.filter(o => CATALOG[o.type].requiresDealer && !o.dealer);
   for (const d of GameState.staff) {
-    if (d.role !== 'dealer' || d.table || !tables.length) continue;
+    const tables = open.filter(o => postRole(o) === d.role && !o.dealer);
+    if (d.table || !tables.length) continue;
     tables.sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y));
     const t = tables.shift();
     t.dealer = d; d.table = t;
@@ -50,8 +67,10 @@ export function tickEconomy() {
   assignDealers();
   s.alerts = s.objects
     .filter(o => CATALOG[o.type].requiresDealer && !o.dealer)
-    .map(o => ({ obj: o, text: `${CATALOG[o.type].name} has no dealer` }));
+    .map(o => ({ obj: o, text: `${CATALOG[o.type].name} has no ${postRole(o)}` }));
   for (const st of s.staff) st.tickSim();
+  roomItemsTick();
+  callsTick();
 
   const r = s.research;
   if (r.active && --r.active.remaining <= 0) {
@@ -73,7 +92,20 @@ export function hourly() {
   const news = rollEvents();
   if (news) hooks.notify(news);
   promoHour(hooks.notify);
+  storyHour();
+  rivalHour(hooks.notify);
+  heistHour();
+  roomsHour(hooks.notify);
+  actHour(hooks.notify);
+  callsHour();
+  visitorsHour();
+  rivalMovesHour();
+  raceHour(hooks.notify);
+  dailyHour();
+  checkTrophies();
+  nightly();
   closeHour();
+  chainHour(hooks.notify);
   if (s.cash >= 0 || s.bankrupt) return;
   const limit = creditLimit();
   if (s.cash <= -limit) { s.bankrupt = true; s.tickSpeed = 0; hooks.bankrupt(); }
@@ -96,7 +128,8 @@ export function startResearch(id) {
 
 export function dealerStatus(obj) {
   if (!CATALOG[obj.type].requiresDealer) return null;
-  return hasDealer(obj) ? 'Staffed' : obj.dealer ? 'Dealer on the way' : 'No dealer';
+  const who = postRole(obj) === 'dealer' ? 'dealer' : 'entertainer';
+  return hasDealer(obj) ? 'Staffed' : obj.dealer ? `${who[0].toUpperCase() + who.slice(1)} on the way` : `No ${who}`;
 }
 
 // Rough profit per in-game hour if every seat is busy; shown in the game inspector.
