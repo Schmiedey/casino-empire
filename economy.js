@@ -13,7 +13,7 @@ import { checkTrophies } from './trophies.js';
 import { actHour, roomItemsTick, raceHour } from './roomitems.js';
 import { chainHour, chainHooks } from './chain.js';
 import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, nextWing, earn, closeHour, isGame, hasDealer, fmtMoney, diff, postRole } from './state.js';
-import { Staff, packStaff, unpackStaff } from './staff.js';
+import { Staff, packStaff, unpackStaff, dispatchJanitors } from './staff.js';
 import { rollEvents, eventHooks } from './events.js';
 import { checkGoals, assetValue } from './goals.js';
 
@@ -68,6 +68,7 @@ export function tickEconomy() {
   s.alerts = s.objects
     .filter(o => CATALOG[o.type].requiresDealer && !o.dealer)
     .map(o => ({ obj: o, text: `${CATALOG[o.type].name} has no ${postRole(o)}` }));
+  dispatchJanitors();
   for (const st of s.staff) st.tickSim();
   roomItemsTick();
   callsTick();

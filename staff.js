@@ -111,34 +111,50 @@ export class Staff extends Mover {
     }
   }
 
-  tickJanitor() {
+  tickJanitor() { // dispatchJanitors hands out the jobs; this walks to one and cleans it
     const trash = GameState.trash;
-    if (this.job) {
-      if (!trash.includes(this.job)) { this.job = null; this.path = []; }
-      else if (this.timer > 0) {
-        if (--this.timer === 0) {
-          trash.splice(trash.indexOf(this.job), 1);
-          this.job = null;
-        }
-        return;
-      } else if (!this.path.length) { // lost its path: retry
-        const p = findPath(this.tx, this.ty, [{ x: this.job.x, y: this.job.y }]);
-        if (p) { this.walk(p); if (!p.length) this.timer = 2; } else { this.job.claimed = false; this.job = null; }
-        return;
-      } else return;
+    if (!this.job) return;
+    if (!trash.includes(this.job)) { this.job = null; this.path = []; }
+    else if (this.timer > 0) {
+      if (--this.timer === 0) {
+        trash.splice(trash.indexOf(this.job), 1);
+        this.job = null;
+      }
+    } else if (!this.path.length) { // lost its path: retry
+      const p = findPath(this.tx, this.ty, [{ x: this.job.x, y: this.job.y }]);
+      if (p) { this.walk(p); if (!p.length) this.timer = 2; } else { this.job.claimed = false; this.job = null; }
     }
-    let best = null, bd = Infinity;
-    for (const t of trash) {
-      if (t.claimed && !(this.job === t)) continue;
-      if (objectAt(t.x, t.y)) continue;
-      const d = Math.hypot(t.x - this.x, t.y - this.y);
-      if (d < bd) { bd = d; best = t; }
+  }
+}
+
+// Litter goes to the idle janitor nearest to it: the closest janitor and piece are paired first, then the next
+// closest of those left, so a piece is never handed to whoever comes first in the staff list. Run once a tick,
+// before the staff move. No dice: with one janitor it picks what that janitor always picked.
+export function dispatchJanitors() {
+  const g = GameState;
+  const idle = [];
+  for (const st of g.staff) {
+    if (st.role !== 'janitor') continue;
+    if (st.job && !g.trash.includes(st.job)) { st.job = null; st.path = []; }
+    if (!st.job) idle.push(st);
+  }
+  if (!idle.length) return;
+  const pieces = g.trash.filter(t => !t.claimed && !objectAt(t.x, t.y));
+  while (idle.length && pieces.length) {
+    let bi = 0, bp = 0, bd = Infinity;
+    for (let i = 0; i < idle.length; i++) {
+      for (let p = 0; p < pieces.length; p++) {
+        const d = Math.hypot(pieces[p].x - idle[i].x, pieces[p].y - idle[i].y);
+        if (d < bd) { bd = d; bi = i; bp = p; }
+      }
     }
-    if (!best) return;
-    const p = findPath(this.tx, this.ty, [{ x: best.x, y: best.y }]);
-    if (!p) return;
-    best.claimed = true; this.job = best;
-    this.walk(p);
-    if (!p.length) this.timer = 2;
+    const st = idle[bi], t = pieces[bp];
+    const path = findPath(st.tx, st.ty, [{ x: t.x, y: t.y }]);
+    pieces.splice(bp, 1);
+    if (!path) continue; // walled in: nobody is sent this minute (it used to hold up every janitor nearest to it)
+    idle.splice(bi, 1);
+    t.claimed = true; st.job = t;
+    st.walk(path);
+    if (!path.length) st.timer = 2;
   }
 }

@@ -1,6 +1,7 @@
 // Headless balance test: node tools/balance.mjs <bot|chain|slots|slots-cage|tables> [days] [seed] [difficulty]
 // `floor [days] [seed] <empire|oasis|meridian>` builds a bot's whole floor at once, with everything researched,
-// and reports what the finished casino makes an hour (the figure it would pay off screen).
+// and reports what the finished casino makes an hour (the figure it would pay off screen) and how long litter lies.
+// JANITORS=n keeps exactly n janitors for that run.
 // Runs the real simulation with no browser, one scenario per process because game state is a singleton.
 // A seed makes a run repeatable (it replaces Math.random), so old and new builds can be compared on the same rolls.
 // tools/sweep.mjs runs many seeds in parallel.
@@ -9,7 +10,7 @@ import { chainStep, chainStarted, planFor } from './chainbot.mjs';
 import { chain, switchTo, operatingNet } from '../chain.js';
 import { GameState as G, RESEARCH, placeObject, checkPlacement, advanceTick, ROOMS, CROWD, setDifficulty } from '../state.js';
 import { tickGuests, updateGuests } from '../entities.js';
-import { tickEconomy, hourly, hire } from '../economy.js';
+import { tickEconomy, hourly, hire, fire } from '../economy.js';
 import { GOALS, netWorth } from '../goals.js';
 
 const [scenario = 'bot', daysArg, seedArg, difficulty] = process.argv.slice(2);
@@ -78,16 +79,23 @@ if (scenario === 'bot' || scenario === 'chain') {
     else if (staff && staff !== 'staffed') hire(staff);
   }
   let hours = 0, theo = 0, real = 0, stars = 0, guests = 0, trash = 0, n = 0;
+  const janitors = () => G.staff.filter(st => st.role === 'janitor');
+  const fixed = process.env.JANITORS === undefined ? null : Number(process.env.JANITORS); // JANITORS=n: exactly n, none hired as litter builds
+  if (fixed !== null) { for (const st of janitors().slice(fixed)) fire(st); while (janitors().length < fixed) hire('janitor'); }
+  const born = new Map(); let life = 0, cleared = 0; // how long each piece of litter lay, in game minutes
   for (let t = 0; t < days * 1440; t++) {
-    if (t % 10 === 0 && id !== 'empire' && G.trash.length > 6 * CROWD && G.staff.filter(st => st.role === 'janitor').length < 14 * CROWD) hire('janitor'); // as the chain bot does
+    if (t % 10 === 0 && fixed === null && id !== 'empire' && G.trash.length > 6 * CROWD && janitors().length < 14 * CROWD) hire('janitor'); // as the chain bot does
+    while (fixed !== null && janitors().length < fixed) hire('janitor'); // a rival can poach one
     tick();
+    for (const p of G.trash) if (!born.has(p)) born.set(p, t);
+    for (const [p, t0] of born) if (!G.trash.includes(p)) { born.delete(p); if (t0 >= 2880) { life += t - t0; cleared++; } }
     if (t < 2880) continue; // two days to fill up and settle
     stars += G.reputation; guests += G.guests.length; trash += G.trash.length; n++;
     if (G.timeOfDay % 60 === 0) { const h = G.ledger.hours[G.ledger.hours.length - 1]; hours++; theo += operatingNet(h); real += h.income - h.expense; }
   }
   const seatHours = o => Math.round(o.profit / days / 24);
-  console.log('floor', id, { perHour: Math.round(theo / hours), realPerHour: Math.round(real / hours), avgStars: +(stars / n).toFixed(2), avgGuests: Math.round(guests / n), avgTrash: +(trash / n).toFixed(1),
-    janitors: G.staff.filter(st => st.role === 'janitor').length, exits: Object.fromEntries(Object.entries(G.stats.exits).map(([k, v]) => [k, Math.round(v)])) });
+  console.log('floor', id, { perHour: Math.round(theo / hours), realPerHour: Math.round(real / hours), avgStars: +(stars / n).toFixed(2), avgGuests: Math.round(guests / n), avgTrash: +(trash / n).toFixed(1), litterMinutes: +(life / (cleared || 1)).toFixed(1), cleared,
+    janitors: janitors().length, exits: Object.fromEntries(Object.entries(G.stats.exits).map(([k, v]) => [k, Math.round(v)])) });
   console.log('per hour by type (count, takings before upkeep and wages):', JSON.stringify(G.objects.reduce((m, o) => { const k = o.type; m[k] = m[k] || [0, 0]; m[k][0]++; m[k][1] += seatHours(o); return m; }, {})));
 } else {
   G.floorLevel = ROOMS.length - 1; // these layouts use the whole building
