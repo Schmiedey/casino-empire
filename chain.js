@@ -1,11 +1,20 @@
 // Owning more than one casino. The bankroll, research, stats and goals are shared; each casino keeps its
 // own floor, staff, rooms, stars and stage act. Only the casino on screen is simulated in full. The others
-// earn their recent average each hour: 60% of it without a General Manager, 90% with one, and their
-// stars drift toward 3.0 unless a manager keeps them.
+// earn the average of their last three days on screen each hour (what the floor made by running, never
+// below nothing): 60% of it without a General Manager, 90% with one, and their stars drift toward 3.0
+// unless a manager keeps them.
 import { GameState, CATALOG, PROPERTY_ID, savedType, ENTRANCE, useProperty, restoreObject, earn, fmtMoney } from './state.js';
 import { PROPERTIES, PROPERTY_ORDER } from './properties.js';
 
-const TRAIL = 24;               // hours of history a casino's average is taken over
+const TRAIL = 72;               // hours of history a casino's average is taken over: whole days, so every hour of the crowd curve counts equally
+const TRAIL_MIN = 24;           // a shorter stay is averaged over a full day, so a lucky afternoon cannot be frozen as the rate
+// What a floor makes by running: the games' expected win (bet x house edge, recorded as theoWin in
+// state.js; real results from a few days of $1,000 hands are mostly luck) and the money that really moved
+// for drinks, room sales, tips, upkeep and wages. Goal rewards, loans, fines, story and promotion money,
+// comps, convention fees, heists and the boss's own bets are left out: each happens once, and an average
+// that caught one would pay it (or charge it) again every hour the casino is off screen.
+const RUNNING = ['drinks', 'tips', 'fees', 'tickets', 'dining', 'rentals', 'hotel', 'bottles', 'security', 'upkeep', 'wages', 'show'];
+export const operatingNet = h => (h.theo ?? (h.kinds.game || 0) + (h.kinds.payout || 0)) + RUNNING.reduce((n, k) => n + (h.kinds[k] || 0), 0); // hours from older saves have no theo
 const GM_RATE = 0.9, NO_GM_RATE = 0.6;
 const PROPERTY_RESALE = 0.5;    // what a casino itself counts for in net worth
 // onSwitch is set by main.js (refit the camera, load the bake); makeStaff by economy.js, so this file
@@ -72,8 +81,10 @@ export function buyProperty(id) {
 }
 
 export const starsOf = id => (id === PROPERTY_ID ? GameState.reputation : chain().props[id]?.reputation ?? 0);
-const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
-export const hourlyOf = id => avg(chain().props[id]?.trail || []); // average net an hour, from its last day on screen
+// Average operating net an hour over its last days on screen. Never negative: a manager closes tables
+// sooner than run them at a loss, and a bad stretch caught in the window would otherwise be charged for ever.
+const rateOf = p => { const t = p?.trail || []; return Math.max(0, t.reduce((x, y) => x + y, 0) / Math.max(t.length, TRAIL_MIN)); };
+export const hourlyOf = id => rateOf(chain().props[id]);
 const managed = p => (p.staff || []).some(d => (d.role || d) === 'manager');
 
 // What the other casinos' floors and the buildings themselves would sell for.
@@ -93,12 +104,12 @@ export function chainHour(say) {
   if (!GameState.chain) return;
   const c = chain(), last = GameState.ledger.hours[GameState.ledger.hours.length - 1];
   const here = (c.props[PROPERTY_ID] ||= pack());
-  if (last) here.trail = [...(here.trail || []), last.income - last.expense - (last.kinds.chain || 0)].slice(-TRAIL); // its own takings only
+  if (last) here.trail = [...(here.trail || []), operatingNet(last)].slice(-TRAIL); // its own takings only
   let total = 0;
   for (const id of owned()) {
     if (id === PROPERTY_ID) continue;
     const p = c.props[id], gm = managed(p);
-    const net = avg(p.trail || []) * (gm ? GM_RATE : NO_GM_RATE);
+    const net = rateOf(p) * (gm ? GM_RATE : NO_GM_RATE);
     if (net) { earn(Math.round(net), 'chain'); total += net; }
     if (!gm) p.reputation += (3 - p.reputation) * 0.01; // nobody minding the store
   }

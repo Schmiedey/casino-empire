@@ -9,7 +9,7 @@ const managed = id => (id === PROPERTY_ID ? GameState.staff.some(s => s.role ===
 
 export function chainHTML() {
   return `<h2>Casinos</h2><p class="lede">One bankroll, one set of research. Each casino keeps its own floor, staff and stars.
-    The ones you are not watching earn their recent average: 60% of it on their own, 90% with a General Manager (hire one on that casino's Staff menu).</p>
+    The ones you are not watching earn what their floor made an hour over its last three days on screen: 60% of it on their own, 90% with a General Manager (hire one on that casino's Staff menu). Stay three days after a big change before you leave.</p>
     <div>${PROPERTY_ORDER.map(id => `<div class="line chain-line" id="ch-${id}"><div><b>${PROPERTIES[id].name}</b>
       <small>${PROPERTIES[id].blurb}. ${PROPERTIES[id].grid} x ${PROPERTIES[id].grid} tiles, ${PROPERTIES[id].rooms.length} rooms.</small>
       <small class="ch-st"></small></div><button class="ink-btn" data-chain="${id}"></button></div>`).join('')}</div>`;

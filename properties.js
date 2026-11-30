@@ -1,6 +1,8 @@
 // The casinos in the chain. Each one is baked whole in Blender (tools/art/room.py PROPERTIES must match):
 // its grid size, rooms (opened in order), doorways, blocked areas (stage, pool, DJ riser) and front doors.
 // Room flags: highLimit (whales favor its games), comfort (amenities leave guests happier).
+// crowd: how big a crowd the building draws and holds, against the first casino's (80 guests at once). It
+// scales arrivals, the guest cap and how much litter the floor carries before anyone minds.
 
 export const PROPERTIES = {
   empire: {
@@ -19,8 +21,8 @@ export const PROPERTIES = {
     entrance: { x: 12, y: 23 },
   },
   oasis: {
-    name: 'The Oasis', short: 'Oasis', grid: 32, sheet: 'room_oasis', cost: 750000,
-    blurb: 'A desert resort: a pool deck, a sportsbook and a high-limit salon',
+    name: 'The Oasis', short: 'Oasis', grid: 32, sheet: 'room_oasis', cost: 750000, crowd: 1.5,
+    blurb: 'A desert resort with room for 120 guests: a pool deck, a sportsbook and a high-limit salon',
     unlock: { goal: 'win', text: 'Win the game first' },
     rooms: [
       { id: 'main', name: 'Casino Floor', x: 0, y: 16, w: 32, h: 16 },
@@ -35,9 +37,9 @@ export const PROPERTIES = {
     entrance: { x: 16, y: 31 },
   },
   meridian: {
-    name: 'The Grand Meridian', short: 'Meridian', grid: 40, sheet: 'room_meridian', cost: 3000000,
-    blurb: 'A resort tower: hotel lobby, nightclub and a penthouse salon',
-    unlock: { stars: 4, worth: 5000000, owns: 'oasis', text: 'Own The Oasis at 4.0 stars, with a $5,000,000 net worth' },
+    name: 'The Grand Meridian', short: 'Meridian', grid: 40, sheet: 'room_meridian', cost: 4000000, crowd: 2,
+    blurb: 'A resort tower with room for 160 guests: hotel lobby, nightclub and a penthouse salon',
+    unlock: { stars: 4, worth: 6000000, owns: 'oasis', text: 'Own The Oasis at 4.0 stars, with a $6,000,000 net worth' },
     rooms: [
       { id: 'main', name: 'Casino Floor', x: 0, y: 20, w: 40, h: 20 },
       { id: 'lobby', name: 'Hotel Lobby', x: 0, y: 0, w: 14, h: 20, cost: 400000, comfort: true, blurb: 'A front desk turns guests into hotel guests' },

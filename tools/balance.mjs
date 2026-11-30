@@ -1,10 +1,13 @@
-// Headless balance test: node tools/balance.mjs <bot|slots|slots-cage|tables> [days] [seed] [difficulty]
+// Headless balance test: node tools/balance.mjs <bot|chain|slots|slots-cage|tables> [days] [seed] [difficulty]
+// `floor [days] [seed] <empire|oasis|meridian>` builds a bot's whole floor at once, with everything researched,
+// and reports what the finished casino makes an hour (the figure it would pay off screen).
 // Runs the real simulation with no browser, one scenario per process because game state is a singleton.
 // A seed makes a run repeatable (it replaces Math.random), so old and new builds can be compared on the same rolls.
 // tools/sweep.mjs runs many seeds in parallel.
-import { makeBot, row, hires } from './bot.mjs';
-import { chainStep, chainStarted } from './chainbot.mjs';
-import { GameState as G, placeObject, advanceTick, ROOMS, setDifficulty } from '../state.js';
+import { makeBot, row, hires, BOT_ORDER } from './bot.mjs';
+import { chainStep, chainStarted, planFor } from './chainbot.mjs';
+import { chain, switchTo, operatingNet } from '../chain.js';
+import { GameState as G, RESEARCH, placeObject, checkPlacement, advanceTick, ROOMS, CROWD, setDifficulty } from '../state.js';
 import { tickGuests, updateGuests } from '../entities.js';
 import { tickEconomy, hourly, hire } from '../economy.js';
 import { GOALS, netWorth } from '../goals.js';
@@ -53,15 +56,39 @@ if (scenario === 'bot' || scenario === 'chain') {
     }
     tick();
     if (G.day % 10 === 0 && !(G.day in curve)) curve[G.day] = Math.round(netWorth() / 1000);
-    if (process.env.TRACE && t % 1440 === 720) console.log('TRACE', G.day, (await import('../state.js')).PROPERTY_ID, G.reputation.toFixed(2), G.guests.length, G.trash.length, Math.round(G.cash),
-      Object.entries(G.chain?.props || {}).map(([id, p]) => `${id}:${Math.round((p.trail || []).reduce((x, y) => x + y, 0) / ((p.trail || []).length || 1))}/h`).join(' ')); // each casino's hourly average (what it pays while off screen)
+    if (process.env.TRACE && t % 1440 === 720) console.log('TRACE', G.day, (await import('../state.js')).PROPERTY_ID, G.reputation.toFixed(2), G.guests.length, G.trash.length, Math.round(G.cash), Math.round(netWorth()),
+      Object.entries(G.chain?.props || {}).map(([id, p]) => `${id}:${Math.round((p.trail || []).reduce((x, y) => x + y, 0) / ((p.trail || []).length || 1))}/h`).join(' ')); // each casino's mean operating net an hour over its trail (it pays this, floored at zero, while off screen)
     if (G.goals.index > reached) { reached = G.goals.index; log.push(`${GOALS[reached - 1].name}: day ${G.day}`); }
   }
   console.log(log.join('\n'));
   const result = { seed, difficulty: G.difficulty, won: G.goals.wonDay, bankrupt: G.bankrupt, day: G.day, cash: Math.round(G.cash), worth: Math.round(netWorth()), stars: +G.reputation.toFixed(2), curve };
   console.log(result);
   console.log('RESULT ' + JSON.stringify(result));
-  if (process.env.DIAG) console.log('DIAG ' + JSON.stringify({ visits: G.stats.visits, exits: G.stats.exits, revenue: Math.round(G.stats.revenue || 0), objects: G.objects.length, byType: G.objects.reduce((m, o) => { const k = o.type; m[k] = m[k] || [0, 0]; m[k][0]++; m[k][1] += Math.round(o.profit); return m; }, {}), staff: G.staff.length, rooms: G.floorLevel, onFloor: G.guests.length, trash: G.trash.length, happy: Math.round(G.guests.reduce((n, g) => n + g.happiness, 0) / Math.max(1, G.guests.length)), thirst: Math.round(G.guests.reduce((n, g) => n + g.thirst, 0) / Math.max(1, G.guests.length)), staffRoles: G.staff.map(s => s.role).join(",") }));
+  if (process.env.DIAG) console.log('DIAG ' + JSON.stringify({ visits: G.stats.visits, exits: G.stats.exits, revenue: Math.round(G.stats.revenue || 0), objects: G.objects.length, byType: G.objects.reduce((m, o) => { const k = o.type; m[k] = m[k] || [0, 0]; m[k][0]++; m[k][1] += Math.round(o.profit); return m; }, {}), staff: G.staff.length, rooms: G.floorLevel, onFloor: G.guests.length, trash: G.trash.length, happy: Math.round(G.guests.reduce((n, g) => n + g.happiness, 0) / Math.max(1, G.guests.length)), thirst: Math.round(G.guests.reduce((n, g) => n + g.thirst, 0) / Math.max(1, G.guests.length)), staffRoles: G.staff.map(s => s.role).join(","),
+    kinds48: G.ledger.hours.reduce((m, h) => { for (const k in h.kinds) m[k] = Math.round((m[k] || 0) + h.kinds[k]); return m; }, {}) })); // the last 48 hours by ledger kind
+} else if (scenario === 'floor') {
+  const id = difficulty || 'oasis';
+  G.goals.index = GOALS.length; G.goals.wonDay = 1; G.cash = 1e8; // no rewards, money no object
+  for (const k in RESEARCH) G.research.done[k] = true;
+  if (id !== 'empire') { chain().props[id] = { objects: [], staff: [], reputation: 3, floorLevel: 0, act: null, jackpotPool: 0, trail: [] }; switchTo(id); }
+  G.floorLevel = ROOMS.length - 1;
+  for (const [a, b, c, staff] of id === 'empire' ? [...BOT_ORDER, ...(process.env.PLAIN ? [] : planFor(id))] : planFor(id)) { // PLAIN=1: the first casino as the build-order bot leaves it
+    if (a === 'hire') hire(b);
+    else if (!placeObject(a, b, c, 0)) console.log('could not place', a, b, c, checkPlacement(a, b, c, 0).reason);
+    else if (staff && staff !== 'staffed') hire(staff);
+  }
+  let hours = 0, theo = 0, real = 0, stars = 0, guests = 0, trash = 0, n = 0;
+  for (let t = 0; t < days * 1440; t++) {
+    if (t % 10 === 0 && id !== 'empire' && G.trash.length > 6 * CROWD && G.staff.filter(st => st.role === 'janitor').length < 14 * CROWD) hire('janitor'); // as the chain bot does
+    tick();
+    if (t < 2880) continue; // two days to fill up and settle
+    stars += G.reputation; guests += G.guests.length; trash += G.trash.length; n++;
+    if (G.timeOfDay % 60 === 0) { const h = G.ledger.hours[G.ledger.hours.length - 1]; hours++; theo += operatingNet(h); real += h.income - h.expense; }
+  }
+  const seatHours = o => Math.round(o.profit / days / 24);
+  console.log('floor', id, { perHour: Math.round(theo / hours), realPerHour: Math.round(real / hours), avgStars: +(stars / n).toFixed(2), avgGuests: Math.round(guests / n), avgTrash: +(trash / n).toFixed(1),
+    janitors: G.staff.filter(st => st.role === 'janitor').length, exits: Object.fromEntries(Object.entries(G.stats.exits).map(([k, v]) => [k, Math.round(v)])) });
+  console.log('per hour by type (count, takings before upkeep and wages):', JSON.stringify(G.objects.reduce((m, o) => { const k = o.type; m[k] = m[k] || [0, 0]; m[k][0]++; m[k][1] += seatHours(o); return m; }, {})));
 } else {
   G.floorLevel = ROOMS.length - 1; // these layouts use the whole building
   G.goals.index = GOALS.length; // goal rewards would distort the income figures

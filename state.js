@@ -4,13 +4,14 @@ export const TILE_W = 64;
 export const TILE_H = 32;
 // The casino on screen. Every property (properties.js) has its own grid, rooms, doorways and front doors;
 // useProperty swaps them. These are live bindings, so importers always see the current casino.
-export let PROPERTY_ID, PROPERTY, GRID, ROOMS, STAGE, ENTRANCE, SIDEWALK_Y;
+export let PROPERTY_ID, PROPERTY, GRID, ROOMS, STAGE, ENTRANCE, SIDEWALK_Y, CROWD;
 let BLOCKS, DOOR_STEPS, DOOR_TILES, occ;
 const doorKey = (a, b, c, d) => `${a},${b},${c},${d}`;
 export function useProperty(id) {
   const p = PROPERTIES[id];
   PROPERTY_ID = id; PROPERTY = p;
   GRID = p.grid; ROOMS = p.rooms; STAGE = p.stage; BLOCKS = p.blocks; ENTRANCE = p.entrance;
+  CROWD = p.crowd || 1; // the size of its crowd, against the first casino's
   SIDEWALK_Y = GRID + 1.1; // where people walk outside, in tile units
   // Doorways: pairs of tiles either side of a partition that people may step between.
   DOOR_STEPS = new Set(p.doors.flatMap(([a, b, c, d]) => [doorKey(a, b, c, d), doorKey(c, d, a, b)]));
@@ -283,6 +284,10 @@ export function earn(amount, kind = 'game') {
   h.kinds[kind] = (h.kinds[kind] || 0) + amount;
   if (kind === 'game' && amount > 0) s.stats.revenue = (s.stats.revenue || 0) + amount;
 }
+
+// The house's expected win on a bet (bet x edge, less what slots owe the jackpot), kept beside the hour's real
+// results. A casino off screen is paid from this (chain.js), so its rate does not hang on how the cards fell.
+export function theoWin(amount) { const h = GameState.ledger.cur; h.theo = (h.theo || 0) + amount; }
 
 export function closeHour() {
   const L = GameState.ledger;

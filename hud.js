@@ -4,7 +4,7 @@ import { THEMES, decorUnlocked, restyle, themeRowsHTML } from './themes.js';
 import { nextStep } from './tutorial.js';
 import { ACTS, bookAct } from './roomitems.js';
 import { ownsMany } from './chain.js';
-import { CATALOG, CATEGORIES, STAFF_TYPES, RESEARCH, GameState, ROOMS, PROPERTY, roomOpen, nextWing, fmtMoney, fmtTime, isUnlocked } from './state.js';
+import { CATALOG, CATEGORIES, STAFF_TYPES, RESEARCH, GameState, ROOMS, PROPERTY, CROWD, roomOpen, nextWing, fmtMoney, fmtTime, isUnlocked } from './state.js';
 import { hire, fire, wageOf, creditLimit, expandFloor } from './economy.js';
 import { crowdSlot, eventNow, crowdNow } from './events.js';
 import { currentGoal, currentLicense } from './goals.js';
@@ -219,7 +219,7 @@ const TRASH_ALERT = 8;
 
 function updateAlert() {
   const s = GameState, alert = $('alert');
-  const broke = s.cash < 0, messy = s.trash.length >= TRASH_ALERT; // trash drags reputation down until a janitor clears it
+  const broke = s.cash < 0, messy = s.trash.length >= TRASH_ALERT * CROWD; // trash drags reputation down until a janitor clears it
   alert.classList.toggle('hidden', !broke && !s.alerts.length && !messy);
   alert.classList.toggle('money', broke);
   if (broke) {

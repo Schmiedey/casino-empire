@@ -1,5 +1,5 @@
 // Jackpots on the slots and the high-roller (whale) experience: entourage, VIP lounge, comps.
-import { GameState, CATALOG, earn, fmtMoney, addPopup, objectAt } from './state.js';
+import { GameState, CATALOG, earn, theoWin, fmtMoney, addPopup, objectAt } from './state.js';
 import { announce, jackpotBurst, fireworks } from './fx.js';
 import { chatter } from './chatter.js';
 import { sfx } from './sound.js';
@@ -13,12 +13,13 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---- progressive jackpot -------------------------------------------------------
 export function feedJackpot(obj, bet) {
-  if (isSlot(obj)) GameState.jackpotPool = (GameState.jackpotPool || 0) + bet * JP_CUT;
+  if (isSlot(obj)) { GameState.jackpotPool = (GameState.jackpotPool || 0) + bet * JP_CUT; theoWin(-bet * JP_CUT); } // owed to the pool from now on
 }
 
 export function tryJackpot(guest, obj, bet) {
   if (!isSlot(obj) || Math.random() >= JP_CHANCE) return false;
   const pay = Math.round(Math.max(GameState.jackpotPool || 0, bet * JP_MIN_BETS));
+  theoWin((GameState.jackpotPool || 0) - pay); // whatever the pool does not cover
   GameState.jackpotPool = 0;
   earn(-pay, 'payout'); obj.profit -= pay; guest.cash += pay;
   guest.happiness = 100; guest.tilt = 0;
