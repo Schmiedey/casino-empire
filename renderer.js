@@ -10,7 +10,8 @@ import { camera, gridToScreen, poly, gridSpace } from './iso.js';
 import { atlas } from './assets.js';
 import { drawObject, drawGlow, drawBloom, drawShadow, drawLightPool } from './art.js';
 import { drawPerson, drawBubble, drawTrash } from './sprites.js';
-import { gradeFor, backdropFor } from './daylight.js';
+import { gradeFor } from './daylight.js';
+import { drawBackdrop } from './district.js';
 import { drawFx, drawVipFx } from './fx.js';
 import { overlayOn, drawOverlayFloor, drawOverlayLabels } from './overlays.js';
 
@@ -142,10 +143,8 @@ function drawPopups(ctx) {
 }
 
 export function render(ctx, vw, vh, t, view) {
-  const bg = ctx.createRadialGradient(vw / 2, vh * 0.45, 0, vw / 2, vh * 0.45, Math.max(vw, vh) * 0.75);
-  bg.addColorStop(0, backdropFor()); bg.addColorStop(1, '#100c24');
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, vw, vh);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  drawBackdrop(ctx, vw, vh, t); // sky, the neighbourhood and what moves in it (district.js)
 
   drawRoom(ctx);
   drawThemes(ctx);

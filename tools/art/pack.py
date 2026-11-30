@@ -58,7 +58,7 @@ def shelf_pack(items, path, quality=88, alpha_q=90):
 props, people = [], []
 for key, m in meta.items():
     ax, ay = m['anchor']
-    if key.startswith('room'):  # the room bakes are packed on their own below
+    if key.startswith(('room', 'district')):  # the room and neighbourhood bakes are packed on their own below
         continue
     p = os.path.join(OUT, key + '.png')
     if os.path.exists(p):  # a person frame
@@ -140,6 +140,35 @@ def neon_glow(im, k=1.):
     alpha = np.clip(np.maximum(al, peak), 0, 1)
     col = np.clip(out / np.maximum(alpha, 1e-4), 0, 1)
     return Image.fromarray((np.dstack([col, alpha]) * 255).astype(np.uint8), 'RGBA')
+
+
+# The neighbourhood (render.py district): a day bake and a night bake, cut to the same box so the game can cross-fade
+# them exactly. The night one gets a soft bloom around its windows, signs and lamps.
+def bloom(im):
+    a = np.asarray(im, dtype=np.float32) / 255
+    rgb, al = a[..., :3], a[..., 3:4]
+    bright = np.clip((rgb.max(axis=2, keepdims=True) - .5) / .5, 0, 1) * rgb * al
+    src = Image.fromarray((bright * 255).astype(np.uint8), 'RGB')
+    halo = sum(np.asarray(src.filter(ImageFilter.GaussianBlur(r)), dtype=np.float32) / 255 * w for r, w in ((3, .45), (10, .4), (28, .3)))
+    out = rgb * al + halo
+    alpha = np.clip(np.maximum(al, halo.max(axis=2, keepdims=True)), 0, 1)
+    col = np.clip(out / np.maximum(alpha, 1e-4), 0, 1)
+    return Image.fromarray((np.dstack([col, alpha]) * 255).astype(np.uint8), 'RGBA')
+
+
+for key in sorted(k for k in meta if k.startswith('district')):
+    r = meta[key]
+    paths = [os.path.join(OUT, f'{key}_{kind}.png') for kind in ('day', 'night')]
+    if not all(os.path.exists(p) for p in paths):
+        continue
+    day, night = Image.open(paths[0]).convert('RGBA'), bloom(Image.open(paths[1]).convert('RGBA'))
+    boxes = [im.getchannel('A').point(lambda v: 255 if v > 3 else 0).getbbox() for im in (day, night)]
+    l, t, rr, bb = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+    for kind, im in (('day', day), ('night', night)):
+        im.crop((l, t, rr, bb)).save(os.path.join(ASSETS, f'{key}_{kind}.webp'), quality=78, alpha_quality=70, method=6)
+    table[key] = {'ax': round(r['anchor'][0] - l, 2), 'ay': round(r['anchor'][1] - t, 2), 'scale': r['ppu'] / (64 / 2 ** .5),
+                  'w': rr - l, 'h': bb - t, 'points': r['points']}
+    print(key, (rr - l, bb - t), *(os.path.getsize(os.path.join(ASSETS, f'{key}_{k}.webp')) // 1024 for k in ('day', 'night')), 'KB')
 
 
 LOGO_W = 1200
