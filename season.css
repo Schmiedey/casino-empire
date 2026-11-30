@@ -1,0 +1,74 @@
+/* Season mode: the night pill, the high-roller panel down the left (hostui.js), and the morning panel (seasonui.js).
+   Loaded after theme.css and built on its variables. */
+body.season #goal, body.season #hint, body.season #chatter { display: none !important; }
+body.season #left-col { width: 292px; }
+
+#season-pill { pointer-events: auto; display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 10px; width: 100%; padding: 10px 13px 11px;
+  border-radius: var(--r); background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--line); box-shadow: var(--lift); }
+#season-pill b { font: 600 16px var(--display); color: var(--fg); }
+#season-pill span { justify-self: end; font-size: 12px; color: var(--fg-dim); }
+#season-pill em { grid-column: 1 / -1; height: 4px; margin-top: 6px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+#season-pill em i { display: block; height: 100%; background: var(--money); transition: width .3s; }
+#season-pill.short em i { background: var(--accent); }
+
+#vips { pointer-events: auto; width: 100%; max-height: calc(100vh - var(--rail-h) - 210px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .15) transparent;
+  padding: 10px; border-radius: var(--r); background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--line); box-shadow: var(--lift); }
+.vips-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 8px; font-size: 12px; color: var(--fg-dim); }
+.vips-head b { font: 600 14px var(--display); color: var(--fg); }
+#vips-empty { margin: 4px 2px; font-size: 12.5px; }
+#vips .dim, #morning .dim { color: var(--fg-dim); }
+.vip { margin-bottom: 7px; padding: 8px 10px 9px; border-radius: 11px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); cursor: pointer; }
+.vip.needs { border-color: rgba(242, 184, 75, .7); background: rgba(242, 184, 75, .07); box-shadow: 0 0 0 1px rgba(242, 184, 75, .25), 0 0 18px rgba(242, 184, 75, .12); }
+.vip-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.vip-name { padding: 0; border: 0; background: none; color: var(--fg); font: 600 13.5px var(--text); cursor: pointer; text-align: left; }
+.vip-name:hover { color: var(--accent); }
+.vip-style { font-size: 11px; color: var(--fg-dim); text-align: right; }
+.vip-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 3px; font-size: 12px; }
+.vip-res { font: 600 13px var(--display); }
+.vip-res.up, #morning .up { color: var(--money); }
+.vip-res.down, #morning .down { color: var(--loss); }
+.vip-mood { height: 3px; margin-top: 6px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.vip-mood i { display: block; height: 100%; background: #c9cad6; transition: width .3s; }
+.vip-mood i.low { background: var(--loss); }
+.vip-mood i.high { background: var(--money); }
+.vip-need { margin-top: 7px; font-size: 12px; font-weight: 600; color: var(--accent); }
+.vip-need em { display: block; height: 2px; margin-top: 4px; background: rgba(242, 184, 75, .18); border-radius: 1px; overflow: hidden; }
+.vip-need em i { display: block; height: 100%; background: var(--accent); }
+.vip-moves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 8px; }
+.vip-moves button { display: grid; padding: 5px 2px 4px; border-radius: 8px; border: 1px solid var(--line-hi); background: rgba(255, 255, 255, .05); color: var(--fg);
+  font: 600 11px var(--text); cursor: pointer; line-height: 1.2; }
+.vip-moves button small { font-weight: 500; font-size: 10px; color: var(--fg-dim); min-height: 1em; }
+.vip-moves button:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
+.vip-moves button:disabled { opacity: .35; cursor: default; }
+.vip-moves button[data-move="door"] { border-color: rgba(242, 112, 122, .5); color: #ff9aa3; }
+
+#morning { position: fixed; z-index: 44; top: calc(var(--rail-h) + 12px); right: 12px; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - var(--rail-h) - 130px);
+  overflow-y: auto; padding: 16px 18px 18px; border-radius: 18px; color: var(--fg); background: var(--glass-hi); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--line-hi); box-shadow: var(--lift); scrollbar-width: thin; }
+#morning.hidden { display: none; }
+#morning h2 { margin: 2px 0 10px; font: 600 20px var(--display); }
+#morning h3 { margin: 12px 0 4px; font: 600 17px var(--display); color: var(--accent); }
+.m-kick, .m-label { margin: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-dim); font-weight: 600; }
+.m-label { margin: 14px 0 6px; }
+.m-log { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.m-log th { text-align: left; font-weight: 500; font-size: 11px; color: var(--fg-dim); padding: 0 6px 4px 0; }
+.m-log td { padding: 5px 6px 5px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.m-log td b { display: block; font-weight: 600; }
+.m-log td small { color: var(--fg-dim); font-size: 11px; }
+.m-markers { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; }
+.m-pay { margin: 8px 0 0; font-size: 13px; }
+.m-cards { display: grid; gap: 6px; }
+.m-card { display: grid; gap: 2px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line-hi); background: rgba(255, 255, 255, .04); color: var(--fg); text-align: left; cursor: pointer; font: 13px var(--text); }
+.m-card b { font: 600 14px var(--display); }
+.m-card span { font-size: 12px; color: var(--fg-dim); }
+.m-card:hover { background: rgba(255, 255, 255, .09); }
+.m-card.on { border-color: var(--accent); background: var(--accent-dim); }
+.m-note { margin: 12px 0 8px; font-size: 12px; }
+.m-open, .m-go .ink-btn { width: 100%; padding: 10px 14px; font-size: 14px; }
+.m-open:disabled { opacity: .45; }
+.m-go { display: grid; gap: 6px; margin-top: 10px; }
+.m-go .ghost-btn { padding: 8px 14px; }
+@media (max-width: 720px) {
+  body.season #left-col { width: calc(100vw - 24px); }
+  #vips { max-height: 38vh; }
+}

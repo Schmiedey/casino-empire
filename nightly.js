@@ -31,7 +31,7 @@ export function nightly() {
   if (Math.floor(s.timeOfDay / 60) !== 6 || s.day === d.day) return;
   const report = buildReport(d);
   snapshot();
-  if (nightHooks.show && enabled() && !s.bankrupt) nightHooks.show(report);
+  if (nightHooks.show && enabled() && !s.bankrupt && !s.season) nightHooks.show(report); // a season has its own morning panel
 }
 
 function buildReport(d) {
