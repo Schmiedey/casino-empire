@@ -1,5 +1,5 @@
 // Autonomous guests: spawning, the NPC state machine, trash, and the shared Mover base class.
-import { GameState, CATALOG, ENTRANCE, GRID, SIDEWALK_Y, CROWD, tileOpen, isGame, hasDealer, betOf, edgeOf, earn, theoWin, addPopup } from './state.js';
+import { GameState, CATALOG, ENTRANCE, GRID, SIDEWALK_Y, CROWD, crowdSize, tileOpen, isGame, hasDealer, betOf, edgeOf, earn, theoWin, addPopup } from './state.js';
 import { findPath, standTiles, toNodes, walkable } from './pathfinding.js';
 import { arrivalMult, whaleMult, wealthMult, decorMult } from './upgrades.js';
 import { crowdNow, guestCashMult, cheaterRate } from './events.js';
@@ -259,7 +259,7 @@ export class Guest extends Mover {
     this.bladder = Math.min(100, this.bladder + 0.8);
     if (this.thirst > 75) this.happiness -= 0.35;
     if (this.bladder > 80) this.happiness -= 0.35;
-    this.happiness = clamp(this.happiness - Math.min(10, g.trash.length / CROWD) * 0.03, 0, 100);
+    this.happiness = clamp(this.happiness - Math.min(10, g.trash.length / SIZE) * 0.03, 0, 100);
     if (this.calm > 0) { this.calm--; this.tilt = Math.max(0, this.tilt - 1.5); }
     for (const k in this.cooldown) if (this.cooldown[k] > 0) this.cooldown[k]--;
     if (this.thirst > 70 && this.state !== 'LEAVING' && Math.random() < 0.03 * trashMult()) spawnTrash(this.x, this.y);
@@ -372,12 +372,14 @@ export class Guest extends Mover {
 }
 
 // ---- spawning & per-frame update --------------------------------------------
+let SIZE = 1; // crowdSize() this tick: CROWD, plus what the furnished rooms hold
 export function tickGuests() {
   const g = GameState;
   const open = g.objects.filter(o => isGame(o) && (!CATALOG[o.type].requiresDealer || hasDealer(o)));
   const seats = open.reduce((n, o) => n + capacityOf(o), 0);
   const crowd = crowdNow();
-  const cap = Math.min(80 * CROWD, Math.ceil(seats * 1.5 * Math.min(crowd, 1.4)) + 1); // the floor empties overnight and overflows at rush hour
+  SIZE = crowdSize();
+  const cap = Math.min(80 * SIZE, Math.ceil(seats * 1.5 * Math.min(crowd, 1.4)) + 1); // the floor empties overnight and overflows at rush hour
   let rate = (0.2 + 0.08 * g.reputation) * (g.research.done.marketing ? 1.25 : 1) * arrivalMult() * crowd * (CROWD / Math.ceil(CROWD));
   rate *= clamp(open.length ? open.reduce((s, o) => s + appealOf(o), 0) / open.length : 1, 0.5, 1.4);
   for (let k = Math.ceil(CROWD); k--;) if (seats > 0 && g.guests.length < cap && Math.random() < rate) { // a bigger building: more than one arrival a minute
@@ -388,7 +390,7 @@ export function tickGuests() {
   }
   for (const guest of g.guests) guest.tickSim();
   g.guests = g.guests.filter(x => !x.dead);
-  g.reputation = clamp(g.reputation - Math.min(10, g.trash.length / CROWD) * 0.0004, 0, 5);
+  g.reputation = clamp(g.reputation - Math.min(10, g.trash.length / SIZE) * 0.0004, 0, 5);
 }
 
 export function updateGuests(dt, speed) {

@@ -15,8 +15,9 @@ const hires = (role, n) => Array.from({ length: n }, () => ['hire', role]);
 // Slots stand within six tiles of the doors; tables sit on a three-tile lattice either side of the centre
 // aisle, so every seat can be reached and no game is cramped; each table has a bar within five tiles;
 // restrooms line the side walls, more than two tiles from any game; each high-limit table has a sofa and
-// a bar within seven tiles, which is what a whale calls a VIP corner (vip.js). Nothing that loses money
-// where it stands: no craps, no wheel, no ticket windows (see the Profit view).
+// a bar within seven tiles, which is what a whale calls a VIP corner (vip.js). One wheel and one craps
+// table stand by the slots, where people coming in pass them: at the house minimum (properties.js) each
+// covers its dealer, but more of them would only take players from richer tables.
 function casinoFloor(E, B) {
   const [l4, l3, l2, l1] = [E - 13, E - 10, E - 7, E - 4], [r1, r2, r3, r4] = [E + 2, E + 5, E + 8, E + 11];
   const [a, b, c, d] = [B - 13, B - 9, B - 5, B - 2]; // rows, back to front
@@ -31,6 +32,7 @@ function casinoFloor(E, B) {
     ['drink_bar', l3, c], ['drink_bar', r3, c], ['three_card_table', l4, c, D], ['roulette_table', r4, c, D], ['cashier_cage', r3, d], ['atm', E + 6, d], ...hires('guard', 1),
     // a restroom takes two guests at a time and every guest needs one each hour and a half: eight for this crowd
     ['restroom', E - 16, b], ['restroom', E + 14, b], ['restroom', E - 16, d], ['restroom', E + 14, d], ['drink_bar', l4, d + 1], ['drink_bar', r4, d + 1],
+    ['big_wheel', l1, c - 1, D], ['craps_table', r2, c - 2, D], // the crowd games, where people coming in pass them
   ];
 }
 
@@ -47,13 +49,19 @@ const highLimit = (x0, top, mid, low) => { // rows of the three pairs of tables,
     [top[0], L, top[1], D], ['lounge_sofa', L, top[1] - 1], ['drink_bar', L, top[1] + 4], [top[0], R, top[1], D], ['lounge_sofa', R, top[1] + 4]];
 };
 
+// The Oasis's Sportsbook: three windows facing the doors from the floor, the tote board over them, a bar between.
+const sportsbook = [['ticket_window', 2, 13, D], ['ticket_window', 8, 13, D], ['bet_board', 5, 11], ['drink_bar', 5, 9], ['ticket_window', 2, 10, D], ['restroom', 0, 5]];
+// Its Pool Deck: chairs round the water, two bars between the pool and the doors, cabanas along the walls.
+const poolDeck = [...[22, 23, 24, 27, 28, 29].map(x => ['lounge_chair', x, 10]), ['pool_bar', 23, 13], ['pool_bar', 27, 13],
+  ...[3, 4, 5, 6, 7, 8].flatMap(y => [['lounge_chair', 21, y], ['lounge_chair', 30, y]]), ['cabana', 20, 11], ['cabana', 30, 11], ['cabana', 20, 14],
+  ...[23, 24, 25, 26, 27, 28].map(x => ['lounge_chair', x, 2])]; // 24 chairs and three cabanas: the 30 guests the deck can hold
+
 const PLAN = {
   // The first casino as the build-order bot left it has no VIP corner, so its whales sulk: a bar and a sofa
   // in the Gold Room, a sofa by the Showroom's baccarat, and two more janitors, before it is left to a manager.
   empire: [['drink_bar', 17, 4], ['lounge_sofa', 20, 4], ['lounge_sofa', 7, 6], ...hires('janitor', 2)],
-  // The Sportsbook is opened only because the Salon lies behind it, and the Pool Deck not at all: nothing in
-  // either pays, they are too deep in the building for guests to walk to.
-  oasis: [...casinoFloor(16, 31), ...highLimit(12, ['baccarat_table', 1], ['baccarat_table', 9], ['poker_table', 13])],
+  // Rooms open in the order they are listed: the Sportsbook, the Salon behind it, then the Pool Deck.
+  oasis: [...casinoFloor(16, 31), ...sportsbook, ...highLimit(12, ['baccarat_table', 1], ['baccarat_table', 9], ['poker_table', 13]), ...poolDeck],
   meridian: [...casinoFloor(20, 39), ...backRow(20, 22),
     ['front_desk', 3, 16], ['front_desk', 9, 16], ['restroom', 1, 12], ['bell_cart', 4, 14], ['bell_cart', 9, 14],
     ['drink_bar', 16, 16], ['drink_bar', 24, 16], ['dj_booth', 20, 3, 'entertainer'], ['dance_floor', 17, 7], ['dance_floor', 23, 7],

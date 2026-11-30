@@ -3,7 +3,7 @@
 // earn the average of their last three days on screen each hour (what the floor made by running, never
 // below nothing): 60% of it without a General Manager, 90% with one, and their stars drift toward 3.0
 // unless a manager keeps them.
-import { GameState, CATALOG, PROPERTY_ID, savedType, ENTRANCE, useProperty, restoreObject, earn, fmtMoney } from './state.js';
+import { GameState, CATALOG, PROPERTY_ID, CROWD, savedType, ENTRANCE, useProperty, restoreObject, earn, fmtMoney } from './state.js';
 import { PROPERTIES, PROPERTY_ORDER } from './properties.js';
 
 const TRAIL = 72;               // hours of history a casino's average is taken over: whole days, so every hour of the crowd curve counts equally
@@ -17,6 +17,12 @@ const RUNNING = ['drinks', 'tips', 'fees', 'tickets', 'dining', 'rentals', 'hote
 export const operatingNet = h => (h.theo ?? (h.kinds.game || 0) + (h.kinds.payout || 0)) + RUNNING.reduce((n, k) => n + (h.kinds[k] || 0), 0); // hours from older saves have no theo
 const GM_RATE = 0.9, NO_GM_RATE = 0.6;
 const PROPERTY_RESALE = 0.5;    // what a casino itself counts for in net worth
+// A casino's rating is proven by busy hours: hours on screen that end at 4.0 stars or better with at least half
+// the building's own crowd on the floor. A new, nearly empty casino spikes past 4.0 within a day of opening
+// (few guests, no queues, no litter), so the rating alone proved nothing.
+const PROOF_STARS = 4, PROOF_CROWD = 40;
+export const busyCrowd = id => PROOF_CROWD * (PROPERTIES[id].crowd || 1);
+export const busyHoursOf = id => chain().props[id]?.busy4 || 0;
 // onSwitch is set by main.js (refit the camera, load the bake); makeStaff by economy.js, so this file
 // needn't import staff.js (that would close an import cycle through entities.js).
 export const chainHooks = { onSwitch: () => {}, makeStaff: null, worth: () => GameState.cash };
@@ -35,7 +41,7 @@ function pack() {
   const s = GameState, prev = chain().props[PROPERTY_ID] || {};
   return {
     objects: s.objects.map(packObject), staff: s.staff.map(chainHooks.packStaff), reputation: s.reputation, themes: s.themes || {},
-    floorLevel: s.floorLevel, act: s.act, jackpotPool: s.jackpotPool, trail: prev.trail || [],
+    floorLevel: s.floorLevel, act: s.act, jackpotPool: s.jackpotPool, trail: prev.trail || [], busy4: prev.busy4 || 0,
   };
 }
 
@@ -66,7 +72,7 @@ export function lockReason(id) {
   if (chain().props[id] || id === 'empire') return 'Owned';
   if (u.goal === 'win' && !GameState.goals.wonDay) return u.text;
   if (u.owns && !chain().props[u.owns]) return u.text;
-  if (u.stars && starsOf(u.owns) < u.stars) return u.text;
+  if (u.busy && busyHoursOf(u.owns) < u.busy) return u.text;
   if (u.worth && chainWorth() < u.worth) return u.text;
   if (GameState.cash < p.cost) return `${fmtMoney(p.cost)} needed`;
   return '';
@@ -105,6 +111,7 @@ export function chainHour(say) {
   const c = chain(), last = GameState.ledger.hours[GameState.ledger.hours.length - 1];
   const here = (c.props[PROPERTY_ID] ||= pack());
   if (last) here.trail = [...(here.trail || []), operatingNet(last)].slice(-TRAIL); // its own takings only
+  if (GameState.reputation >= PROOF_STARS && GameState.guests.length >= PROOF_CROWD * CROWD) here.busy4 = (here.busy4 || 0) + 1;
   let total = 0;
   for (const id of owned()) {
     if (id === PROPERTY_ID) continue;

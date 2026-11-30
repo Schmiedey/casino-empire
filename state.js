@@ -58,11 +58,11 @@ export const CATALOG = {
   atomic_lamp: { name: 'Atomic Lamp', cat: 'build', theme: 'space', w: 1, h: 1, cost: 1500, upkeep: 0, appeal: 3, blurb: 'A starburst lamp from the future' },
   deco_fountain: { name: 'Deco Fountain', cat: 'build', theme: 'deco', w: 1, h: 1, cost: 1500, upkeep: 0, appeal: 3, blurb: 'Tiered black and gold fountain' },
   // The Oasis
-  ticket_window: { name: 'Ticket Window', cat: 'games', room: 'sportsbook', w: 2, h: 1, cost: 12000, upkeep: 50, capacity: 4, requiresDealer: true, bet: 50, houseEdge: 0.045, playTicks: 15, blurb: 'A clerk (dealer) sells $50 race tickets' },
-  bet_board: { name: 'Tote Board', cat: 'build', room: 'sportsbook', w: 3, h: 1, cost: 8000, upkeep: 10, appeal: 4, radius: 8, blurb: 'Odds for the hourly race: bettors cheer or groan together' },
-  cabana: { name: 'Cabana', cat: 'amenities', room: 'pool', w: 2, h: 2, cost: 15000, upkeep: 40, capacity: 2, price: 150, blurb: '$150 rentals by day; big spenders stay longer' },
-  pool_bar: { name: 'Poolside Bar', cat: 'amenities', room: 'pool', w: 2, h: 1, cost: 5000, upkeep: 25, capacity: 4, price: 30, blurb: 'Cold drinks by the water' },
-  lounge_chair: { name: 'Lounge Chairs', cat: 'build', room: 'pool', w: 1, h: 1, cost: 400, upkeep: 0, appeal: 2, blurb: 'Boosts nearby appeal' },
+  ticket_window: { name: 'Ticket Window', cat: 'games', room: 'sportsbook', w: 2, h: 1, cost: 12000, upkeep: 25, capacity: 4, holds: 4, requiresDealer: true, bet: 200, houseEdge: 0.12, playTicks: 12, blurb: '$200 race tickets from a clerk (dealer). Room for 4 more guests' },
+  bet_board: { name: 'Tote Board', cat: 'build', room: 'sportsbook', w: 3, h: 1, cost: 8000, upkeep: 10, appeal: 4, radius: 8, blurb: 'Hourly race: a rush on the windows for 20 minutes before it' },
+  cabana: { name: 'Cabana', cat: 'amenities', room: 'pool', w: 2, h: 2, cost: 15000, upkeep: 40, capacity: 2, holds: 2, price: 150, blurb: '$150 rentals by day for big spenders. Room for 2 more guests' },
+  pool_bar: { name: 'Poolside Bar', cat: 'amenities', room: 'pool', w: 2, h: 1, cost: 5000, upkeep: 25, capacity: 4, price: 30, blurb: 'Cold drinks by the water: sunbathers come straight over' },
+  lounge_chair: { name: 'Lounge Chairs', cat: 'build', room: 'pool', w: 1, h: 1, cost: 400, upkeep: 0, appeal: 2, holds: 1, blurb: 'Guests sun themselves by day. Room for one more guest' },
   // The Grand Meridian
   front_desk: { name: 'Front Desk', cat: 'amenities', room: 'lobby', w: 2, h: 1, cost: 20000, upkeep: 80, capacity: 3, price: 120, blurb: '$120 rooms: hotel guests stay hours longer' },
   bell_cart: { name: 'Bell Cart', cat: 'build', room: 'lobby', w: 1, h: 1, cost: 800, upkeep: 0, appeal: 2, blurb: 'Boosts nearby appeal' },
@@ -168,6 +168,20 @@ export const tileOpen = (x, y) => roomOpen(roomAt(x, y)) && !onStage(x, y);
 // An orthogonal step is fine inside one room, and between rooms only through a doorway.
 export const canStep = (x1, y1, x2, y2) => roomAt(x1, y1) === roomAt(x2, y2) || DOOR_STEPS.has(doorKey(x1, y1, x2, y2));
 export const nextWing = () => ROOMS[GameState.floorLevel + 1] || null;
+// Guests a furnished room holds on top of the building's own crowd: what its own items seat (`holds` in the
+// catalog), up to the room's `holds` (properties.js). A bare room adds nothing.
+export function roomHolds() {
+  let n = 0;
+  for (const r of ROOMS) {
+    if (!r.holds || !roomOpen(r)) continue;
+    let k = 0;
+    for (const o of GameState.objects) { const d = CATALOG[o.type]; if (d.holds && d.room === r.id) k += d.holds; }
+    n += Math.min(r.holds, k);
+  }
+  return n;
+}
+// The crowd the building holds now, against the first casino's 80: the cap, and how much litter it carries before anyone minds.
+export const crowdSize = () => CROWD + roomHolds() / 80;
 export const randomOpenTile = () => {
   for (let i = 0; i < 40; i++) { const x = Math.floor(Math.random() * GRID), y = Math.floor(Math.random() * GRID); if (tileOpen(x, y)) return { x, y }; }
   return { x: ENTRANCE.x, y: ENTRANCE.y };
@@ -233,6 +247,7 @@ export function placeObject(id, ax, ay, rot) {
   const res = checkPlacement(id, ax, ay, rot);
   if (!res.valid || !res.affordable) return null;
   const obj = build(id, ax, ay, rot);
+  if (PROPERTY.minimums?.[id]) obj.bet = PROPERTY.minimums[id]; // a richer house opens its crowd games at a higher minimum
   earn(-CATALOG[id].cost, 'capex');
   return obj;
 }

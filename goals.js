@@ -1,5 +1,5 @@
 // The license track: a linear chain of goals with cash rewards, ending in a win.
-import { owned, starsOf, lockReason, otherAssets, chainHooks } from './chain.js';
+import { owned, starsOf, lockReason, otherAssets, chainHooks, busyHoursOf, busyCrowd } from './chain.js';
 import { PROPERTY_ORDER } from './properties.js';
 import { GameState, CATALOG, RESEARCH, hasDealer, earn, fmtMoney } from './state.js';
 import { sfx } from './sound.js';
@@ -11,7 +11,7 @@ export const assetValue = () => GameState.objects.reduce((n, o) => n + CATALOG[o
 export const netWorth = () => GameState.cash + assetValue();
 
 const ownsProp = id => () => (owned().includes(id) ? { pct: 1, text: 'Owned' } : { pct: 0, text: lockReason(id) || 'For sale on the Casinos tab' });
-const starsAt = (id, goal) => () => ({ pct: owned().includes(id) ? ratio(starsOf(id), goal) : 0, text: owned().includes(id) ? `${starsOf(id).toFixed(1)} / ${goal.toFixed(1)}★` : 'Buy it first' });
+const busyAt = (id, n) => () => ({ pct: owned().includes(id) ? ratio(busyHoursOf(id), n) : 0, text: owned().includes(id) ? `${Math.min(n, busyHoursOf(id))} / ${n} hours · now ${starsOf(id).toFixed(1)}★` : 'Buy it first' });
 chainHooks.worth = () => netWorth();
 const ratio = (cur, goal) => Math.max(0, Math.min(1, cur / goal));
 const worth = goal => () => ({ pct: ratio(netWorth(), goal), text: `${fmtMoney(netWorth())} / ${fmtMoney(goal)}` });
@@ -41,7 +41,7 @@ export const GOALS = [
   { name: 'A Second Casino', desc: 'Buy The Oasis (Casinos tab, in the office)', reward: 100000, progress: ownsProp('oasis') },
   { name: 'Standing Room Only', desc: 'Have 75 guests on the floor at once', reward: 150000,
     progress: () => ({ pct: ratio(GameState.guests.length, 75), text: `${GameState.guests.length} / 75 guests` }) },
-  { name: 'Four Star Oasis', desc: 'Get The Oasis to a 4.0★ reputation', reward: 200000, license: 'Grand Casino Charter', progress: starsAt('oasis', 4) },
+  { name: 'Four Star Oasis', desc: `Log 24 hours at 4.0★ in The Oasis with ${busyCrowd('oasis')}+ guests on the floor`, reward: 200000, license: 'Grand Casino Charter', progress: busyAt('oasis', 24) },
   { name: 'The Grand Meridian', desc: 'Buy The Grand Meridian', reward: 300000, progress: ownsProp('meridian') },
   { name: 'Eight Figures', desc: 'Reach a net worth of $10,000,000', reward: 500000, license: 'Legend of the Strip', progress: worth(10000000) },
   { name: 'Empire of the Desert', desc: 'A $25,000,000 net worth, with all three casinos at 4.0★', reward: 1000000, license: 'King of Las Vegas', progress: () => {

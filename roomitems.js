@@ -15,9 +15,16 @@ const showroom = () => ROOMS.find(r => r.id === 'showroom');
 
 // Minutes a guest spends at each room amenity.
 export const ROOM_USE = { cigar_bar: 6, cocktail_booth: 10, piano_bar: 8, theatre_seats: 40, supper_booth: 15,
-  cabana: 30, pool_bar: 3, front_desk: 4, dance_floor: 20, bottle_table: 25 };
+  cabana: 30, pool_bar: 3, lounge_chair: 20, front_desk: 4, dance_floor: 20, bottle_table: 25 };
 const night = () => { const h = hourNow(); return h >= 22 || h < 4; };
 const djOn = () => GameState.objects.some(o => o.type === 'dj_booth' && hasDealer(o));
+const has = type => GameState.objects.some(o => o.type === type);
+// The Oasis. The race goes off on the hour: with a tote board up, the twenty minutes before it are post time.
+const POST_TIME = 40, POST_PULL = 4;
+const postTime = () => GameState.timeOfDay % 60 >= POST_TIME && has('bet_board');
+// The pool by day: a guest between games may walk out to a lounge chair, then to the poolside bar. The stay
+// they are given covers the walk there and back, and what the chairs hold (`holds`) keeps their place on the floor.
+const SUN_FROM = 10, SUN_TO = 18, SUN_ODDS = 0.25, SUN_STAY = 75, CABANA_CASH = 1500, CABANA_STAY = 90;
 
 // ---- stage acts --------------------------------------------------------------
 export const ACTS = {
@@ -59,6 +66,7 @@ export function itemLikes(g, o) {
   if (d.vipOnly && !VIP(g)) return 0;
   if (o.type === 'big_wheel') return g.persona === 'tourist' ? 1.6 : g.persona === 'sharp' ? 0.5 : 1;
   if (o.type === 'craps_table') return o.hot > 0 ? 1.8 : 1; // a hot table draws a crowd
+  if (o.type === 'ticket_window') return postTime() && !VIP(g) ? POST_PULL : 1; // a crowd at the windows before the off; the big players keep to their tables
   return 1;
 }
 
@@ -83,7 +91,6 @@ export function onRound(g, obj, won, bet) {
 export const drinkSpots = g => (VIP(g) ? ['cigar_bar', 'drink_bar', 'pool_bar', 'piano_bar', 'cocktail_booth'] : ['drink_bar', 'pool_bar', 'piano_bar', 'cocktail_booth']);
 
 // A guest between games may take in the show or sit down to supper instead. Returns true if they went.
-const has = type => GameState.objects.some(o => o.type === type);
 export function pickRoomVisit(g) {
   const h = hourNow();
   if (!g.sawShow && showOn() && has('theatre_seats') && g.cash >= CATALOG.theatre_seats.price && Math.random() < 0.35 && g.goToNearest('theatre_seats')) {
@@ -94,7 +101,9 @@ export function pickRoomVisit(g) {
   }
   // The Oasis and the Grand Meridian: each check looks for the item first, so a casino without it rolls no dice.
   if (!g.hotel && has('front_desk') && g.cash >= 600 && Math.random() < 0.08 && g.goToNearest('front_desk')) { g.say('Checking in'); return true; }
-  if (!g.cabana && h >= 10 && h < 19 && has('cabana') && (VIP(g) || g.cash >= 1500) && Math.random() < 0.06 && g.goToNearest('cabana')) { g.say('Cabana'); return true; }
+  if (!g.cabana && h >= 10 && h < 19 && has('cabana') && (VIP(g) || g.cash >= CABANA_CASH) && Math.random() < 0.06 && g.goToNearest('cabana')) { g.say('Cabana'); return true; }
+  if (g.sun === 2 && has('pool_bar') && g.cash >= CATALOG.pool_bar.price && g.goToNearest('pool_bar')) { g.sun = 3; return true; } // out of the sun, thirsty
+  if (!g.sun && h >= SUN_FROM && h < SUN_TO && has('lounge_chair') && !VIP(g) && g.cash < CABANA_CASH && Math.random() < SUN_ODDS && g.goToNearest('lounge_chair')) { g.sun = 1; g.stay += SUN_STAY; g.say('Pool time'); return true; }
   if (night() && !g.danced && has('dance_floor') && djOn() && Math.random() < 0.2 && g.goToNearest('dance_floor')) { g.say('Dance!'); return true; }
   if (night() && !g.bottle && VIP(g) && has('bottle_table') && g.cash >= 1500 && Math.random() < 0.15 && g.goToNearest('bottle_table')) { g.say('Bottle service'); return true; }
   return false;
@@ -127,10 +136,12 @@ export function finishRoomAmenity(g, obj) {
     case 'supper_booth':
       pay(d.price, 'dining'); g.dined = true; g.thirst = Math.max(0, g.thirst - 40); cheer(8); g.stay += 20;
       break;
+    case 'lounge_chair':
+      g.sun = 2; obj.rounds++; cheer(6); g.thirst = Math.min(100, g.thirst + 30); g.tilt = Math.max(0, g.tilt - 20); break;
     case 'pool_bar':
       pay(d.price, 'drinks'); g.thirst = 0; cheer(9); sfx('glass'); break;
     case 'cabana':
-      pay(d.price, 'rentals'); g.cabana = true; g.thirst = 0; cheer(15); g.stay += 40; break;
+      pay(d.price, 'rentals'); g.cabana = true; g.thirst = 0; cheer(15); g.stay += CABANA_STAY; break;
     case 'front_desk':
       pay(d.price, 'hotel'); g.hotel = true; cheer(6); g.stay += 120; g.say('Room 1412', 'good'); break;
     case 'dance_floor':

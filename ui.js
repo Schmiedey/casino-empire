@@ -1,7 +1,7 @@
 // The object inspector, plus the office: Finance, Research, Goals and How to play on ledger paper.
 import { guestCard, forgetGuestCard } from './guestcard.js';
 import { chainHTML, updateChain, chainClick } from './chainui.js';
-import { GameState, CATALOG, RESEARCH, TICKS_PER_HOUR, CROWD, diff, fmtMoney, isGame, betOf, edgeOf, removeObject, addPopup } from './state.js';
+import { GameState, CATALOG, RESEARCH, TICKS_PER_HOUR, crowdSize, diff, fmtMoney, isGame, betOf, edgeOf, removeObject, addPopup } from './state.js';
 import { appealOf } from './entities.js';
 import { layoutOf } from './layout.js';
 import { rivalHTML, buyOutRival } from './rival.js';
@@ -175,7 +175,7 @@ function exitAdvice(exits, needs, total) {
   if (share(needs.thirst) >= 0.2) return 'Guests are leaving thirsty. Add a drink bar.';
   if (share(needs.bladder) >= 0.2) return 'Guests are leaving desperate for a restroom. Add one.';
   if (share(exits.broke) >= 0.12) return 'Guests are running out of money. Add an ATM or lower your bets.';
-  if (s.trash.length >= 8 * CROWD) return `Trash is piling up and costing you stars. Hire ${s.staff.some(st => st.role === 'janitor') ? 'another janitor' : 'a janitor'}.`;
+  if (s.trash.length >= 8 * crowdSize()) return `Trash is piling up and costing you stars. Hire ${s.staff.some(st => st.role === 'janitor') ? 'another janitor' : 'a janitor'}.`;
   if ((s.stats.escaped || 0) >= 500 && s.stats.escaped > (s.stats.caught || 0) * 300) return `Cheaters have walked off with ${money(s.stats.escaped)}. Hire more security guards.`;
   if (s.stats.poached && s.staff.length < (s.stats.peakStaff || 0)) return 'A rival poached your staff and you have not replaced them. Hire again from the Staff chip.';
   return 'Nothing stands out. Keep building and watch your stars.';
