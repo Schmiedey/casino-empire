@@ -43,7 +43,7 @@ export const PROPERTIES = {
   meridian: {
     name: 'The Grand Meridian', short: 'Meridian', grid: 40, sheet: 'room_meridian', cost: 4000000, crowd: 2,
     blurb: 'A resort tower with room for 160 guests: hotel lobby, nightclub and a penthouse salon',
-    unlock: { busy: 24, worth: 6000000, owns: 'oasis', text: 'Own The Oasis and log 24 busy hours at 4.0 stars there, with a $6,000,000 net worth' },
+    unlock: { busy: 24, worth: 8000000, owns: 'oasis', text: 'Own The Oasis and log 24 busy hours at 4.0 stars there, with an $8,000,000 net worth' },
     rooms: [
       { id: 'main', name: 'Casino Floor', x: 0, y: 20, w: 40, h: 20 },
       { id: 'lobby', name: 'Hotel Lobby', x: 0, y: 0, w: 14, h: 20, cost: 400000, comfort: true, blurb: 'A front desk turns guests into hotel guests' },
