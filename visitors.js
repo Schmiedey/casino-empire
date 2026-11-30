@@ -71,8 +71,8 @@ const GROUPS = [
   { id: 'dentists', name: 'the dentists\' convention', title: 'Dentists of America', games: ['craps_table', 'blackjack_table'] },
   { id: 'shriners', name: 'the Shriners', title: 'Shriners on a weekend out', games: ['roulette_table', 'craps_table'] },
   { id: 'bowlers', name: 'the bowling league', title: 'The bowling league finals party', games: ['slot_machine', 'big_wheel'] },
-  { id: 'oilmen', name: 'the Texas oilmen', title: 'Texas oilmen in town', games: ['poker_table', 'baccarat_table', 'blackjack_table'] },
-  { id: 'teachers', name: 'the schoolteachers', title: 'Schoolteachers on summer break', games: ['blackjack_table', 'slot_machine'] },
+  { id: 'oilmen', name: 'the Texas oilmen', title: 'Texas oilmen in town', games: ['poker_table', 'baccarat_table', 'pai_gow_table', 'blackjack_table'] },
+  { id: 'teachers', name: 'the schoolteachers', title: 'Schoolteachers on summer break', games: ['three_card_table', 'blackjack_table', 'slot_machine'] },
   { id: 'studio', name: 'the studio crew', title: 'A movie studio wrap party', games: ['baccarat_table', 'roulette_table', 'craps_table'] },
 ];
 export const contractToday = () => { const c = GameState.visitors?.contract; return c && c.accepted && c.day === GameState.day ? c : null; };

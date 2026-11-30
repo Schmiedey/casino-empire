@@ -1,5 +1,6 @@
 // The build-order bot, shared by the headless balance runs (balance.mjs) and the browser soak test (soak.js).
-// It makes the same calls in the same order as it always has, so seeded balance runs are unchanged.
+// Keep its calls in the same order from build to build, so seeded balance runs can be compared. The order last changed
+// when the middle tier (Three Card Poker, Pai Gow) went in; runs from before that differ seed for seed.
 import { bookAct } from '../roomitems.js';
 import { GameState as G, CATALOG, RESEARCH, placeObject, checkPlacement, isUnlocked, nextWing } from '../state.js';
 import { hire, startResearch, expandFloor } from '../economy.js';
@@ -9,8 +10,12 @@ export const hires = (role, n) => Array.from({ length: n }, () => ['hire', role]
 const dealt = (t, x, y) => [[t, x, y, 'staffed'], ['hire', 'dealer']]; // flagged: while the table's room is closed, its dealer waits too
 // Laid out for the room plan: main floor first, then the Gold Room, Velvet Lounge and Showroom.
 export const BOT_ORDER = [...row('slot_machine', 14, 6, 1, 2), ['drink_bar', 15, 14], ['restroom', 19, 14], ...hires('janitor', 1), ...hires('guard', 1), ['atm', 22, 14],
-  ...dealt('blackjack_table', 2, 17), ['cashier_cage', 21, 19], ...dealt('blackjack_table', 6, 17), ...dealt('blackjack_table', 14, 17), ...dealt('blackjack_table', 18, 17),
-  ['drink_bar', 8, 20], ['restroom', 2, 21], ...hires('janitor', 3), ...hires('guard', 1), ['drink_bar', 15, 21], ['restroom', 18, 21], ['drink_bar', 2, 8], ['restroom', 8, 8],
+  ...dealt('blackjack_table', 2, 17), ['cashier_cage', 21, 19], ...dealt('blackjack_table', 6, 17),
+  ...dealt('three_card_table', 10, 17), // the middle tier starts as soon as it is researched: the best table the main floor can hold
+  ...dealt('blackjack_table', 14, 17), ...dealt('blackjack_table', 18, 17),
+  ['drink_bar', 8, 20], ['restroom', 2, 21], ...hires('janitor', 3), ...hires('guard', 1), ['drink_bar', 15, 21], ['restroom', 18, 21],
+  ...dealt('three_card_table', 5, 20), ...dealt('pai_gow_table', 12, 12), ...dealt('pai_gow_table', 22, 16),
+  ['drink_bar', 2, 8], ['restroom', 8, 8],
   ...dealt('poker_table', 14, 2), ...dealt('poker_table', 17, 2), ...dealt('poker_table', 20, 2), ...dealt('poker_table', 14, 6),
   ...dealt('baccarat_table', 17, 6), ...dealt('baccarat_table', 20, 6), ...dealt('baccarat_table', 2, 3), ...dealt('baccarat_table', 7, 3),
   // room items (roomitems.js)
@@ -51,7 +56,7 @@ export function makeBot(order = BOT_ORDER) {
   function extras() {
     if (!G.act && G.floorLevel >= 3 && G.cash > 60000) bookAct('comedian');
     if (!G.research.active) {
-      const next = ['marketing', 'high_roller_poker', 'vip_baccarat'].find(id => !G.research.done[id] && G.reputation >= RESEARCH[id].minRep && G.cash > RESEARCH[id].cost + 5000);
+      const next = ['marketing', 'three_card', 'pai_gow', 'high_roller_poker', 'vip_baccarat'].find(id => !G.research.done[id] && G.reputation >= RESEARCH[id].minRep && G.cash > RESEARCH[id].cost + 5000);
       if (next) startResearch(next);
     }
   }

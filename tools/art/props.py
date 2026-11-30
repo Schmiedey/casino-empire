@@ -118,6 +118,38 @@ def roulette():
         chip_stack(x, y, .427, 2 + i % 4, cols[i % 4])
 
 
+def card_fans(w, h, seats, n, gap, draw):
+    """Calls draw(x, y, angle, k) for n pieces fanned in front of every seat of a felt_table."""
+    a, b = w / 2 - .58, h / 2 - .58
+    for i in range(seats):
+        t = 2 * math.pi * i / seats + .4
+        for k in range(n):
+            off = (k - (n - 1) / 2) * gap
+            draw(a * math.cos(t) - off * math.sin(t), b * math.sin(t) + off * math.cos(t), t + math.pi / 2, k)
+
+
+def three_card():  # the $250 middle-tier table: royal blue felt, three cards to a hand
+    P = palette()
+    felt_table(2, 2, mat('felt_royal', (.012, .05, .32), .9), 5, shoe=False)
+    back = mat('card_back', (.5, .02, .05), .5)
+    card_fans(2, 2, 5, 3, .075, lambda x, y, r, k: box(.085, .13, .004, x, y, .428 + k * .003, P['white'], bevel=0, rot=(0, 0, r + (k - 1) * .28)))
+    for k in range(3):  # the dealer's hand, face down
+        box(.085, .13, .004, .2 + (k - 1) * .075, .2, .428 + k * .003, back, bevel=0, rot=(0, 0, (k - 1) * .28))
+
+
+def pai_gow():  # the $300 middle-tier table: amber felt, black tiles, a brass dice cup
+    P = palette()
+    felt_table(2, 3, mat('felt_amber', (.5, .14, .01), .9), 6, shoe=False)
+    tile = mat('tile_blk', (.012, .012, .016), .2, clear=1.)
+    card_fans(2, 3, 6, 4, .075, lambda x, y, r, k: box(.06, .12, .03, x, y, .428, tile, bevel=.006, rot=(0, 0, r)))
+    for k in range(8):  # the woodpile, two tiles high
+        for lvl in range(2):
+            box(.06, .12, .03, -.26 + k * .075, .32, .428 + lvl * .032, tile, bevel=.006)
+    cyl(.06, .1, .22, -.16, .428, P['brass'], r2=.08, seg=24)
+    for k in range(3):
+        box(.04, .04, .04, .02 + k * .07, -.2 + (k % 2) * .06, .428, P['white'], bevel=.006, rot=(0, 0, .5 * k))
+
+
 def bar():
     P = palette()
     box(1.92, .42, .62, y=-.1, m=P['walnut'], bevel=.02)
@@ -323,6 +355,8 @@ PROPS = {
     'poker_table': (lambda: felt_table(2, 2, mat('felt_plum', (.1, .015, .17), .9), 5, chips=9), 2, 2, 512),
     'baccarat_table': (lambda: felt_table(2, 3, mat('felt_wine', (.25, .01, .04), .9), 7, chips=12), 2, 3, 640),
     'roulette_table': (roulette, 2, 3, 640),
+    'three_card_table': (three_card, 2, 2, 512),
+    'pai_gow_table': (pai_gow, 2, 3, 640),
     'drink_bar': (bar, 2, 1, 512),
     'cashier_cage': (cage, 2, 2, 512),
     'atm': (atm, 1, 1, 320),

@@ -28,5 +28,7 @@ console.log({
   winDayRange: won.length ? [Math.min(...won.map(r => r.won)), Math.max(...won.map(r => r.won))] : null,
   avgStars: +(ok.reduce((n, r) => n + r.stars, 0) / (ok.length || 1)).toFixed(2),
   bankruptSeeds: broke.map(r => r.seed),
+  // median net worth in $k at the start of each tenth day, over the seeds still playing then
+  medianWorthK: Object.fromEntries([10, 20, 30, 40, 50].map(d => [d, median(ok.filter(r => r.curve?.[d]).map(r => r.curve[d]))]).filter(e => e[1] !== null)),
 });
 writeFileSync(new URL('./out-sweep.json', import.meta.url), JSON.stringify(results, null, 1));

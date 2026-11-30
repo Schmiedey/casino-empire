@@ -8,8 +8,8 @@ export const PROPERTIES = {
     blurb: 'Where it started: a downtown joint on the Strip',
     rooms: [
       { id: 'main', name: 'Main Floor', x: 0, y: 12, w: 24, h: 12 },
-      { id: 'gold', name: 'Gold Room', x: 12, y: 0, w: 12, h: 12, cost: 30000, highLimit: true, blurb: 'High-limit room: whales and high rollers favor its games' },
-      { id: 'lounge', name: 'Velvet Lounge', x: 0, y: 6, w: 12, h: 6, cost: 75000, comfort: true, blurb: 'Drinks and sofas here leave guests happier' },
+      { id: 'gold', name: 'Gold Room', x: 12, y: 0, w: 12, h: 12, cost: 50000, highLimit: true, blurb: 'High-limit room: whales and high rollers favor its games' },
+      { id: 'lounge', name: 'Velvet Lounge', x: 0, y: 6, w: 12, h: 6, cost: 100000, comfort: true, blurb: 'Drinks and sofas here leave guests happier' },
       { id: 'showroom', name: 'Showroom', x: 0, y: 0, w: 12, h: 6, cost: 150000, blurb: 'A stage for the late show: more guests from 8 PM to 11 PM' },
     ],
     stage: { x: 2, y: 0, w: 8, h: 2 },

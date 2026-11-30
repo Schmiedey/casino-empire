@@ -53,6 +53,7 @@
 <link rel="modulepreload" href="layout.js">
 <link rel="modulepreload" href="minigames.js">
 <link rel="modulepreload" href="nightly.js">
+<link rel="modulepreload" href="overlays.js">
 <link rel="modulepreload" href="pathfinding.js">
 <link rel="modulepreload" href="persona.js">
 <link rel="modulepreload" href="photo.js">
@@ -112,6 +113,7 @@
       <div class="plate" title="Guests on the floor"><svg class="glyph" viewBox="0 0 16 16"><circle cx="8" cy="4.500" r="3"/><path d="M2 15c0-4 2.500-6 6-6s6 2 6 6z"/></svg><span id="guests">0</span></div>
       <div class="plate" id="stars-wrap"><span id="stars" class="stars">★★★★★</span></div>
       <button id="btn-sound" class="icon-btn" title="Sound effects (M)" aria-label="Sound effects"><svg viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z"/><path class="wave" d="M11 5.500c1.300 1.500 1.300 3.500 0 5M13 3.500c2.300 2.700 2.300 6.300 0 9" fill="none" stroke="currentColor" stroke-width="1.400"/></svg></button>
+      <button id="btn-view" class="icon-btn" title="Floor views: profit, mood, traffic, guards, mess (V)" aria-label="Floor views"><svg viewBox="0 0 16 16"><path d="M8 1.500l6.500 3.300L8 8.100 1.500 4.800z"/><path d="M1.500 8l6.500 3.300L14.500 8M1.500 11.200l6.500 3.300 6.500-3.300" fill="none" stroke="currentColor" stroke-width="1.400"/></svg></button>
       <button id="btn-photo" class="icon-btn" title="Photo mode (P)" aria-label="Photo mode"><svg viewBox="0 0 16 16"><path d="M2 5h3l1.5-2h3L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.4" fill="#000" opacity=".55"/></svg></button>
       <button id="btn-music" class="icon-btn" title="Music" aria-label="Music"><svg viewBox="0 0 16 16"><path d="M6 12.500a2 2 0 11-1-1.700V3l8-1.500v9a2 2 0 11-1-1.700V4.200L6 5.300z"/></svg></button>
     </div>
@@ -138,6 +140,13 @@
   </div>
 
   <div id="toast" aria-live="polite"></div>
+
+  <div id="views" class="off">
+    <button id="views-open">Floor views</button>
+    <div id="views-tabs"></div>
+    <p id="views-note"></p>
+    <div class="views-scale"><span id="views-lo"></span><i id="views-bar"></i><span id="views-hi"></span></div>
+  </div>
 
   <div id="bottom">
     <div id="flyout" class="hidden"></div>

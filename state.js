@@ -31,6 +31,8 @@ export const CATALOG = {
   blackjack_table: { name: 'Blackjack Table', cat: 'games', w: 2, h: 2, cost: 5000, upkeep: 32, capacity: 4, requiresDealer: true, bet: 100, houseEdge: 0.04, playTicks: 8, height: 16, base: '#3a2414', accent: '#35ffa0', felt: '#0e7a46', blurb: 'Needs a dealer. 4 seats' },
   roulette_table: { name: 'Roulette Table', cat: 'games', w: 2, h: 3, cost: 8000, upkeep: 58, capacity: 6, requiresDealer: true, bet: 150, houseEdge: 0.06, playTicks: 10, height: 16, base: '#3a2414', accent: '#ff5c5c', blurb: 'Needs a dealer. 6 seats' },
   diamond_slot: { name: 'Diamond Slot', cat: 'games', w: 1, h: 1, cost: 4500, upkeep: 30, capacity: 1, bet: 100, houseEdge: 0.10, playTicks: 4, height: 50, base: '#0e3b8f', accent: '#6fd8ff', research: 'diamond_slots', blurb: 'High-roller slot, $100 bets' },
+  three_card_table: { name: 'Three Card Poker', cat: 'games', w: 2, h: 2, cost: 8000, upkeep: 60, capacity: 5, requiresDealer: true, bet: 250, houseEdge: 0.045, playTicks: 9, height: 16, base: '#101c4a', accent: '#5aa2ff', felt: '#12308f', research: 'three_card', blurb: 'Dealer. $250 bets, 5 seats' },
+  pai_gow_table: { name: 'Pai Gow', cat: 'games', w: 2, h: 3, cost: 11000, upkeep: 75, capacity: 6, requiresDealer: true, bet: 300, houseEdge: 0.05, playTicks: 10, height: 16, base: '#3a1c08', accent: '#ffa64a', felt: '#b3530e', research: 'pai_gow', blurb: 'Dealer. $300 bets, 6 seats' },
   poker_table: { name: 'High Roller Poker', cat: 'games', w: 2, h: 2, cost: 12000, upkeep: 90, capacity: 5, requiresDealer: true, bet: 500, houseEdge: 0.05, playTicks: 10, height: 16, base: '#2a1030', accent: '#c77dff', felt: '#5a1a7a', research: 'high_roller_poker', blurb: 'Dealer. $500 bets, 5 seats' },
   baccarat_table: { name: 'VIP Baccarat', cat: 'games', w: 2, h: 3, cost: 22000, upkeep: 140, capacity: 7, requiresDealer: true, bet: 1000, houseEdge: 0.045, playTicks: 12, height: 16, base: '#3a2a08', accent: '#ffd54a', felt: '#8a1c3c', research: 'vip_baccarat', blurb: 'Dealer. $1000 bets, 7 seats' },
   drink_bar: { name: 'Drink Bar', cat: 'amenities', w: 2, h: 1, cost: 3000, upkeep: 20, capacity: 3, price: 25, height: 26, base: '#243b6b', accent: '#3de1ff', blurb: 'Quenches thirst, +risk' },
@@ -81,11 +83,13 @@ export const RESEARCH = {
   marketing: { name: 'Ad Campaign', cost: 5000, ticks: 120, minRep: 0, blurb: '+25% guest arrivals' },
   staff_training: { name: 'Staff Training', cost: 8000, ticks: 200, minRep: 0, blurb: 'Wages cost 15% less' },
   diamond_slots: { name: 'Diamond Slots', cost: 6000, ticks: 160, minRep: 2.5, blurb: 'Unlocks the $100-bet Diamond Slot' },
-  high_roller_poker: { name: 'High Roller Poker', cost: 15000, ticks: 360, minRep: 3, blurb: 'Unlocks $500-bet poker tables' },
+  three_card: { name: 'Three Card Poker', cost: 5000, ticks: 150, minRep: 2, blurb: 'Unlocks $250-bet tables, a step up from blackjack' },
+  pai_gow: { name: 'Pai Gow', cost: 10000, ticks: 260, minRep: 2.5, blurb: 'Unlocks $300-bet tile tables' },
+  high_roller_poker: { name: 'High Roller Poker', cost: 25000, ticks: 360, minRep: 3, blurb: 'Unlocks $500-bet poker tables' },
   plush_carpet: { name: 'Plush Carpet', cost: 12000, ticks: 240, minRep: 2.5, blurb: '+10% appeal on every game' },
   neon_sign: { name: 'Neon Marquee', cost: 18000, ticks: 300, minRep: 3, blurb: '+25% guest arrivals' },
   valet: { name: 'Valet Parking', cost: 25000, ticks: 400, minRep: 3.5, blurb: 'Guests arrive with 15% more cash' },
-  vip_baccarat: { name: 'VIP Baccarat', cost: 30000, ticks: 600, minRep: 3.5, blurb: 'Unlocks $1000-bet baccarat; whales visit' },
+  vip_baccarat: { name: 'VIP Baccarat', cost: 40000, ticks: 600, minRep: 3.5, blurb: 'Unlocks $1000-bet baccarat; whales visit' },
 };
 
 export const CATEGORIES = [

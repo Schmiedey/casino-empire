@@ -20,6 +20,7 @@ import { loadAssets, ensureSheet } from './assets.js';
 import { pickObject } from './art.js';
 import { pickPerson } from './guests.js';
 import { togglePhoto, photoOn } from './photo.js';
+import { overlayTick, overlayFrame, cycleOverlay, setOverlay, initOverlays } from './overlays.js';
 import { reactHooks, reactionsTick } from './reactions.js';
 import { bossHooks } from './boss.js';
 import { setGuestToast } from './guestcard.js';
@@ -223,6 +224,7 @@ window.addEventListener('keydown', e => {
   }
   else if (k === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); undo(); }
   else if (k === 'm') syncAudioButtons(toggleSound);
+  else if (k === 'v' && !isModalOpen()) cycleOverlay(); // floor views (overlays.js)
   else if (k === ' ') { e.preventDefault(); setSpeed(GameState.tickSpeed === 0 ? 1 : 0); }
   else if (k === '1' || k === '2' || k === '3') setSpeed([1, 2, 4][Number(k) - 1]);
   else if (k === '4') skipQuiet();
@@ -252,6 +254,7 @@ function simTick() {
   staffLifeTick();
   visitorsTick();
   spectacleTick();
+  overlayTick();
   if (GameState.boss) GameState.boss.tickSim();
   tickEconomy();
   if (GameState.timeOfDay % 60 === 0) {
@@ -290,6 +293,7 @@ function frame(now) {
   updatePit();
   updateStreet(dt, GameState.tickSpeed);
   renderChatter();
+  overlayFrame();
   for (const p of GameState.popups) p.age += dt;
   GameState.popups = GameState.popups.filter(p => p.age < 1.4);
 
@@ -333,6 +337,7 @@ function enterProperty() {
 }
 document.getElementById('btn-skip').addEventListener('click', skipQuiet);
 reactHooks.on = true; spectacleHooks.on = true; staffHooks.on = true; staffHooks.fire = fire;
+initOverlays();
 document.getElementById('btn-photo').addEventListener('click', togglePhoto); // guests react to each other only when there is a screen to see it
 bossHooks.say = (msg, tone) => toast(msg, tone);
 setGuestToast((msg, tone) => toast(msg, tone));
@@ -374,4 +379,4 @@ function boot() {
 }
 
 boot();
-window.__game = { GameState, camera, simTick, begin };
+window.__game = { GameState, camera, simTick, begin, setOverlay };

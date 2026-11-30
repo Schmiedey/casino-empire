@@ -326,7 +326,7 @@ function helpHTML() {
     <dl class="keys"><dt>WASD, arrows or drag</dt><dd>Move the camera</dd><dt>Scroll</dt><dd>Zoom</dd>
     <dt>Click an object</dt><dd>Inspect it, change its bet and house edge, or sell it</dd>
     <dt>R</dt><dd>Rotate what you are placing</dd><dt>Esc or right-click</dt><dd>Stop placing</dd>
-    <dt>Space</dt><dd>Pause</dd><dt>1, 2, 3</dt><dd>Game speed</dd><dt>M</dt><dd>Sound on or off</dd></dl>`;
+    <dt>Space</dt><dd>Pause</dd><dt>1, 2, 3</dt><dd>Game speed</dd><dt>M</dt><dd>Sound on or off</dd><dt>V</dt><dd>Floor views: profit, mood, traffic, guards, mess</dd></dl>`;
 }
 
 function showFinale(html) {

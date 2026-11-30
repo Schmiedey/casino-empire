@@ -43,7 +43,7 @@ const LAYOUTS = {
 if (scenario === 'bot' || scenario === 'chain') {
   const chainMode = scenario === 'chain';
   if (difficulty) setDifficulty(difficulty);
-  const bot = makeBot(), log = [];
+  const bot = makeBot(), log = [], curve = {}; // curve: net worth in $k at the start of days 10, 20, 30...
   let reached = 0;
   for (let t = 0; t < days * 1440 && (chainMode || !G.goals.wonDay) && !G.bankrupt; t++) {
     if (t % 10 === 0) {
@@ -52,11 +52,13 @@ if (scenario === 'bot' || scenario === 'chain') {
       bot.extras();
     }
     tick();
-    if (process.env.TRACE && t % 1440 === 720) console.log('TRACE', G.day, (await import('../state.js')).PROPERTY_ID, G.reputation.toFixed(2), G.guests.length, G.trash.length, Math.round(G.cash));
+    if (G.day % 10 === 0 && !(G.day in curve)) curve[G.day] = Math.round(netWorth() / 1000);
+    if (process.env.TRACE && t % 1440 === 720) console.log('TRACE', G.day, (await import('../state.js')).PROPERTY_ID, G.reputation.toFixed(2), G.guests.length, G.trash.length, Math.round(G.cash),
+      Object.entries(G.chain?.props || {}).map(([id, p]) => `${id}:${Math.round((p.trail || []).reduce((x, y) => x + y, 0) / ((p.trail || []).length || 1))}/h`).join(' ')); // each casino's hourly average (what it pays while off screen)
     if (G.goals.index > reached) { reached = G.goals.index; log.push(`${GOALS[reached - 1].name}: day ${G.day}`); }
   }
   console.log(log.join('\n'));
-  const result = { seed, difficulty: G.difficulty, won: G.goals.wonDay, bankrupt: G.bankrupt, day: G.day, cash: Math.round(G.cash), worth: Math.round(netWorth()), stars: +G.reputation.toFixed(2) };
+  const result = { seed, difficulty: G.difficulty, won: G.goals.wonDay, bankrupt: G.bankrupt, day: G.day, cash: Math.round(G.cash), worth: Math.round(netWorth()), stars: +G.reputation.toFixed(2), curve };
   console.log(result);
   console.log('RESULT ' + JSON.stringify(result));
   if (process.env.DIAG) console.log('DIAG ' + JSON.stringify({ visits: G.stats.visits, exits: G.stats.exits, revenue: Math.round(G.stats.revenue || 0), objects: G.objects.length, byType: G.objects.reduce((m, o) => { const k = o.type; m[k] = m[k] || [0, 0]; m[k][0]++; m[k][1] += Math.round(o.profit); return m; }, {}), staff: G.staff.length, rooms: G.floorLevel, onFloor: G.guests.length, trash: G.trash.length, happy: Math.round(G.guests.reduce((n, g) => n + g.happiness, 0) / Math.max(1, G.guests.length)), thirst: Math.round(G.guests.reduce((n, g) => n + g.thirst, 0) / Math.max(1, G.guests.length)), staffRoles: G.staff.map(s => s.role).join(",") }));

@@ -12,6 +12,7 @@ import { drawObject, drawGlow, drawBloom, drawShadow, drawLightPool } from './ar
 import { drawPerson, drawBubble, drawTrash } from './sprites.js';
 import { gradeFor, backdropFor } from './daylight.js';
 import { drawFx, drawVipFx } from './fx.js';
+import { overlayOn, drawOverlayFloor, drawOverlayLabels } from './overlays.js';
 
 const LIFT_PER_UNIT = 39.19; // screen pixels per Blender unit of height at zoom 1
 const MONEY_FONT = '"Inter", sans-serif';
@@ -149,11 +150,12 @@ export function render(ctx, vw, vh, t, view) {
   drawRoom(ctx);
   drawThemes(ctx);
   drawLockedWing(ctx);
+  drawOverlayFloor(ctx); // a floor view, when one is on (overlays.js)
   if (view.tool) drawGrid(ctx);
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  for (const o of GameState.objects) drawLightPool(ctx, o, t, camera.zoom);
+  if (!overlayOn()) for (const o of GameState.objects) drawLightPool(ctx, o, t, camera.zoom); // light pools would wash out the view's colours
   drawSpotlights(ctx, t);
   ctx.restore();
   for (const tr of GameState.trash) drawTrash(ctx, tr);
@@ -205,6 +207,7 @@ export function render(ctx, vw, vh, t, view) {
   ctx.restore();
   drawMarquee(ctx, t);
 
+  drawOverlayLabels(ctx);
   for (const m of people) if (m.thoughtBubble) drawBubble(ctx, m);
   if (view.tool && view.hover) drawGhost(ctx, view);
   drawPopups(ctx);

@@ -315,7 +315,7 @@ export class Guest extends Mover {
     const type = this.target.type, d = CATALOG[type];
     if (finishRoomAmenity(this, this.target)) return this.decide();
     if (type === 'drink_bar') {
-      if (this.cash >= d.price) { this.cash -= d.price; earn(d.price, 'drinks'); addPopup(this.x, this.y, `+$${d.price}`, '#a6ecbd'); sfx('glass'); }
+      if (this.cash >= d.price) { this.cash -= d.price; earn(d.price, 'drinks'); this.target.profit += d.price; addPopup(this.x, this.y, `+$${d.price}`, '#a6ecbd'); sfx('glass'); }
       this.thirst = 0;
       this.happiness = Math.min(100, this.happiness + 6 + loungeComfort(this.target));
       this.riskTolerance = Math.min(1, this.riskTolerance + 0.05);
@@ -325,7 +325,7 @@ export class Guest extends Mover {
       this.happiness = Math.min(100, this.happiness + 3 + loungeComfort(this.target));
     } else if (type === 'atm') {
       this.cash += d.refill; this.initialCash += d.refill; this.atmUsed = true;
-      earn(d.fee, 'fees'); addPopup(this.x, this.y, `+$${d.fee}`, '#a6ecbd');
+      earn(d.fee, 'fees'); this.target.profit += d.fee; addPopup(this.x, this.y, `+$${d.fee}`, '#a6ecbd');
     } else if (type === 'cashier_cage') {
       const tip = Math.round((this.cash - this.initialCash) * d.tipRate);
       this.cash -= tip; earn(tip, 'tips'); addPopup(this.x, this.y, `+$${tip}`, '#a6ecbd');

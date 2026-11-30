@@ -105,6 +105,7 @@ export async function runSoak({ days = 30, seed = 1, chain = false, ui = true, a
     guard('inspect guest', () => { G.selectedObject = null; G.selectedGuest = pick(G.guests) || null; refreshInspector(); });
     guard('inspect staff', () => { G.selectedGuest = pick(G.staff) || null; refreshInspector(); });
     guard('clear inspector', () => { G.selectedGuest = G.selectedObject = null; refreshInspector(); updateHUD(); });
+    guard('floor view', () => window.__game.setOverlay(G.day % 6)); // a different floor view each day (overlays.js), off every sixth
   }
 
   const bot = makeBot();

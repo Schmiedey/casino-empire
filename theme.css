@@ -18,7 +18,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #vignette { background: radial-gradient(ellipse at 50% 50%, transparent 62%, rgba(4, 5, 8, .55) 100%); }
 
 /* every floating surface is the same frosted panel */
-#rail .rail-group, #marquee, #goal, #hint, #event, #toolchip, #inspector, #flyout, #dock, #toast, #chatter, #expand,
+#rail .rail-group, #marquee, #goal, #hint, #event, #toolchip, #inspector, #flyout, #dock, #toast, #chatter, #expand, #views,
 #modal-box, .card-box, #bj .bj-box {
   background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
   border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--lift); color: var(--fg);
@@ -193,7 +193,7 @@ input[type=range] { accent-color: var(--accent); }
 .gc-act.going { border-color: var(--accent); }
 
 /* Photo mode (photo.js): the interface steps aside, a single bar stays */
-body.photo #rail, body.photo #left-col, body.photo #dock, body.photo #flyout, body.photo #inspector, body.photo #chatter, body.photo #toast, body.photo #alert, body.photo #goal { display: none !important; }
+body.photo #rail, body.photo #left-col, body.photo #dock, body.photo #flyout, body.photo #inspector, body.photo #chatter, body.photo #views, body.photo #toast, body.photo #alert, body.photo #goal { display: none !important; }
 #photo-bar { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px;
   background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--line); border-radius: 999px; color: var(--fg); font-size: 13px; }
 #photo-bar.hidden { display: none; }
@@ -283,3 +283,24 @@ body.photo #rail, body.photo #left-col, body.photo #dock, body.photo #flyout, bo
 .fb-plain { border-radius: 10px; }
 .fb-foot .ink-btn { padding: 7px 14px; }
 #pitcall button small { display: block; margin-top: 2px; font-weight: 500; font-size: 11px; line-height: 1.25; opacity: .72; }
+
+/* Floor views (overlays.js): the legend sits bottom right, opposite the floor chatter */
+#views { position: absolute; right: 10px; bottom: 96px; width: 300px; padding: 10px 12px; }
+#views.off, #views-open { display: none; }
+body.views-on #inspector { max-height: calc(100vh - var(--rail-h) - 262px); } /* leave the legend clear */
+#views-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+#views-tabs button { padding: 5px 10px; border-radius: 999px; border: 1px solid transparent; background: rgba(255, 255, 255, .06); color: var(--fg); font: 600 12px var(--text); cursor: pointer; }
+#views-tabs button:hover { background: rgba(255, 255, 255, .12); }
+#views-tabs button.active { border-color: var(--accent); color: var(--accent); }
+#views-tabs .views-off { margin-left: auto; color: var(--fg-dim); }
+#views-note { margin: 8px 0 7px; font-size: 12.5px; line-height: 1.35; color: var(--fg-dim); }
+.views-scale { display: flex; align-items: center; gap: 8px; font: 600 11.5px var(--text); color: var(--fg); }
+#views-bar { flex: 1; height: 8px; border-radius: 999px; }
+.icon-btn.active { color: var(--accent); background: var(--accent-dim); }
+@media (max-width: 700px) { #views { left: 10px; right: 10px; width: auto; bottom: 88px; } #views-note { display: none; } }
+/* phones hide the rail's icon buttons, so there the legend stays behind as one chip that opens the views */
+@media (max-width: 620px) {
+  #views.off { display: block; left: auto; padding: 3px; border-radius: 999px; }
+  #views.off > * { display: none; }
+  #views.off > #views-open { display: block; padding: 6px 13px; border-radius: 999px; font: 600 12px var(--text); color: var(--fg); background: transparent; cursor: pointer; }
+}

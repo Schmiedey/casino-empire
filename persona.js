@@ -6,7 +6,7 @@ import { GameState, CATALOG } from './state.js';
 import { dailyMod } from './daily.js';
 
 const SLOTS = new Set(['slot_machine', 'diamond_slot']);
-const TABLES = new Set(['blackjack_table', 'roulette_table', 'poker_table', 'baccarat_table']);
+const TABLES = new Set(['blackjack_table', 'roulette_table', 'three_card_table', 'pai_gow_table', 'poker_table', 'baccarat_table']);
 
 // share: odds among ordinary guests. Cash multipliers average about 0.92: the spread makes guests worth more, so the mean is trimmed to keep the balance sweep on target.
 export const PERSONAS = {
