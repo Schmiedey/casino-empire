@@ -16,6 +16,7 @@ import { sfx, audioState, setVolume } from './sound.js';
 import { BOSS_ARCHETYPES } from './boss.js';
 import { PROMOS, buyPromo, canRenovate, renovate, renovateCost, RENOVATE_MAX } from './upgrades.js';
 import { statsHTML, shareText, feedbackHTML } from './finale.js';
+import { helpHTML } from './help.js';
 
 const $ = id => document.getElementById(id);
 const money = fmtMoney;
@@ -309,24 +310,6 @@ function updateWardrobe() {
     ctx.beginPath(); ctx.ellipse(48, 106, 24, 12, 0, 0, Math.PI * 2); ctx.fill();
     blit(ctx, 'people', `${a.id}_s_idle0`, 48, 106, false, 2.2);
   }
-}
-
-function helpHTML() {
-  return `<h2>How to play</h2><p class="lede">Build a floor, keep guests happy and work through the goals until you hold the top license.</p>
-    <h3>Running the house</h3>
-    <ul><li>Tables need a dealer before guests can sit down. Hire one from the Staff chip.</li>
-    <li>Guests get thirsty and need restrooms. Bars and restrooms keep them playing.</li>
-    <li>Winners want a Cashier Cage on the way out. It makes them happier and earns tips.</li>
-    <li>Janitors clear trash, guards calm tilted guests and catch cheaters.</li>
-    <li>The evening rush is your best trade. Have enough seats ready, because guests with nowhere to sit leave unhappy.</li>
-    <li>Higher stars bring guests with deeper pockets.</li>
-    <li>Each room you open has its own items under Rooms in the dock, and the Showroom books stage acts.</li>
-    <li>After you win, buy a second and third casino on the Casinos tab. A General Manager keeps one earning while you are at another.</li></ul>
-    <h3>Controls</h3>
-    <dl class="keys"><dt>WASD, arrows or drag</dt><dd>Move the camera</dd><dt>Scroll</dt><dd>Zoom</dd>
-    <dt>Click an object</dt><dd>Inspect it, change its bet and house edge, or sell it</dd>
-    <dt>R</dt><dd>Rotate what you are placing</dd><dt>Esc or right-click</dt><dd>Stop placing</dd>
-    <dt>Space</dt><dd>Pause</dd><dt>1, 2, 3</dt><dd>Game speed</dd><dt>M</dt><dd>Sound on or off</dd><dt>V</dt><dd>Floor views: profit, mood, traffic, guards, mess</dd></dl>`;
 }
 
 function showFinale(html) {

@@ -304,3 +304,5 @@ body.views-on #inspector { max-height: calc(100vh - var(--rail-h) - 262px); } /*
   #views.off > * { display: none; }
   #views.off > #views-open { display: block; padding: 6px 13px; border-radius: 999px; font: 600 12px var(--text); color: var(--fg); background: transparent; cursor: pointer; }
 }
+/* Phones: the goal or night pill sits right under the rail, so toasts come up from above the dock instead. */
+@media (max-width: 620px) { #toast { top: auto; bottom: 136px; max-width: calc(100vw - 32px); } }

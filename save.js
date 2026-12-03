@@ -32,7 +32,7 @@ export function saveGame() {
     bossSprite: s.boss ? s.boss.sprite : 'boss',
     objects: s.objects.map(packObject), // the casino on screen; the others are stored whole in chain.props
     staff: s.staff.map(packStaff),
-    regulars: s.regulars, story: s.story, rival: s.rival, dayStart: s.dayStart, daily: s.daily, act: s.act, chain: s.chain, calls: s.calls, visitors: s.visitors, themes: s.themes,
+    regulars: s.regulars, story: s.story, rival: s.rival, dayStart: s.dayStart, daily: s.daily, season: s.season, act: s.act, chain: s.chain, calls: s.calls, visitors: s.visitors, themes: s.themes,
   };
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage unavailable */ }
 }
@@ -71,7 +71,7 @@ export function loadGame() {
   if (data.goals) s.goals = data.goals;
   if (data.event) s.event = data.event;
   s.promo = data.promo || null;
-  for (const k of ['regulars', 'story', 'rival', 'dayStart', 'daily', 'act', 'calls', 'visitors', 'themes']) if (data[k]) s[k] = data[k];
+  for (const k of ['regulars', 'story', 'rival', 'dayStart', 'daily', 'season', 'act', 'calls', 'visitors', 'themes']) if (data[k]) s[k] = data[k];
   s.boss = new Boss(data.bossSprite || 'boss');
   s.chain = data.chain || null;
   useProperty(PROPERTIES_OK(data.chain?.active) ? data.chain.active : 'empire'); // before any object is restored: it sets the grid

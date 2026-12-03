@@ -156,6 +156,46 @@ def render_room():
         C.save_meta()
 
 
+# The neighbourhood (district.py), baked in day and night light at a lower density than the room: it is the
+# background, and a little softness reads as distance. Pixels per Blender unit; the game draws 45.25 at zoom 1.
+DISTRICT_PPU = {'empire': 28, 'oasis': 26, 'meridian': 24}
+
+
+def render_district():
+    import district as DI
+    C.setup_engine(128, gpu=True)
+    C.clear_scene()
+    RM.use(PROP)
+    RM.build_shell()
+    RM.lights_for_room()
+    DI.build()
+    G = RM.GRID
+    DI.fade(-20, G + 20, -16, G + 10, 16)
+    # frame everything that is not faded out: the ground to its transparent edge, and the tower tops
+    pts = [(-36, -32, 0), (G + 36, -32, 0), (-36, G + 26, 0), (G + 36, G + 26, 0)] + [tuple(b) for b in DI.POINTS['beacons']]
+    sx = [(gx - gy) * 32 for gx, gy, z in pts]
+    sy = [(gx + gy) * 16 - z * 39.19 for gx, gy, z in pts]
+    w, h = max(sx) - min(sx), max(sy) - min(sy)
+    cx, cy = (max(sx) + min(sx)) / 2, (max(sy) + min(sy)) / 2
+    gx, gy = (cx / 32 + cy / 16) / 2, (cy / 16 - cx / 32) / 2       # the ground point under the frame's centre
+    zoom1, ppu = 64 / 2 ** .5, DISTRICT_PPU[PROP]
+    res_x, res_y = round(w / zoom1 * ppu), round(h / zoom1 * ppu)
+    cam = C.iso_camera(res_x, res_y, target=(gx, -gy, 0))
+    cam.data.ortho_scale = max(w, h) / zoom1
+    bpy.context.view_layer.update()
+    key = 'district' if PROP == 'empire' else f'district_{PROP}'
+    meta[key] = {'anchor': C.anchor_px(cam), 'res': res_x, 'ppu': ppu, 'points': DI.POINTS}
+    print('DISTRICT', key, res_x, res_y, flush=True)
+    pct = next((int(a[4:]) for a in argv if a.startswith('pct=')), 100)
+    for kind, spp in (('day', 128), ('night', 192)):
+        DI.light(kind)
+        bpy.context.scene.cycles.samples = spp if pct == 100 else 32
+        bpy.context.scene.render.resolution_percentage = pct
+        C.render_to(f'{key}_{kind}' + (f'_{TAG}' if TAG else ''))
+    if not TAG:
+        C.save_meta()
+
+
 HERO_LAYOUT = [('roulette_table', 10, -16), ('blackjack_table', 14, -20), ('blackjack_table', 6, -19), ('poker_table', 9, -22),
                ('drink_bar', 3, -15.5), ('lounge_sofa', 18, -16), ('decor_plant', 20, -19), ('decor_plant', 13, -13.2)] + \
               [('slot_machine' if i % 3 else 'diamond_slot', 4 + i * 1.3, -13.4) for i in range(7)]
@@ -295,4 +335,4 @@ def render_icons():
 
 
 for g in groups:
-    {'props': render_props, 'people': render_people, 'room': render_room, 'hero': render_hero, 'icons': render_icons, 'title': render_title}[g]()
+    {'props': render_props, 'people': render_people, 'room': render_room, 'district': render_district, 'hero': render_hero, 'icons': render_icons, 'title': render_title}[g]()

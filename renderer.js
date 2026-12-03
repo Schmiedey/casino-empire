@@ -9,8 +9,9 @@ import { GRID, PROPERTY, ENTRANCE, CATALOG, ROOMS, roomOpen, FACING, GameState, 
 import { camera, gridToScreen, poly, gridSpace } from './iso.js';
 import { atlas } from './assets.js';
 import { drawObject, drawGlow, drawBloom, drawShadow, drawLightPool } from './art.js';
-import { drawPerson, drawBubble, drawTrash } from './sprites.js';
-import { gradeFor, backdropFor } from './daylight.js';
+import { drawPerson, drawBubble, bubbleRect, drawTrash } from './sprites.js';
+import { gradeFor } from './daylight.js';
+import { drawBackdrop } from './district.js';
 import { drawFx, drawVipFx } from './fx.js';
 import { overlayOn, drawOverlayFloor, drawOverlayLabels } from './overlays.js';
 
@@ -128,6 +129,23 @@ function drawGhost(ctx, view) {
   ctx.restore();
 }
 
+// Speech bubbles, most telling first: the guest open in the card, then bad news, good news and small talk,
+// newest first. A bubble that would overlap one already drawn waits its turn, and zoomed out fewer show.
+const TONE_RANK = { bad: 3, good: 2 };
+function drawBubbles(ctx, people) {
+  const sel = GameState.selectedGuest, list = [];
+  for (const m of people) if (m.thoughtBubble) list.push({ m, rank: (m === sel ? 10 : 0) + (TONE_RANK[m.thoughtBubble.tone] || 1) + Math.min(0.9, m.thoughtBubble.timer / 10) });
+  list.sort((a, b) => b.rank - a.rank);
+  const placed = [], max = camera.zoom < 0.7 ? 8 : camera.zoom < 1.1 ? 16 : 28;
+  for (const { m } of list) {
+    if (placed.length >= max) break;
+    const r = bubbleRect(ctx, m);
+    if (placed.some(q => r.x < q.x + q.w + 4 && q.x < r.x + r.w + 4 && r.y < q.y + q.h + 3 && q.y < r.y + r.h + 3)) continue;
+    placed.push(r);
+    drawBubble(ctx, m, r);
+  }
+}
+
 function drawPopups(ctx) {
   const z = Math.max(0.8, camera.zoom);
   ctx.save();
@@ -142,10 +160,8 @@ function drawPopups(ctx) {
 }
 
 export function render(ctx, vw, vh, t, view) {
-  const bg = ctx.createRadialGradient(vw / 2, vh * 0.45, 0, vw / 2, vh * 0.45, Math.max(vw, vh) * 0.75);
-  bg.addColorStop(0, backdropFor()); bg.addColorStop(1, '#100c24');
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, vw, vh);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  drawBackdrop(ctx, vw, vh, t); // sky, the neighbourhood and what moves in it (district.js)
 
   drawRoom(ctx);
   drawThemes(ctx);
@@ -208,7 +224,7 @@ export function render(ctx, vw, vh, t, view) {
   drawMarquee(ctx, t);
 
   drawOverlayLabels(ctx);
-  for (const m of people) if (m.thoughtBubble) drawBubble(ctx, m);
+  drawBubbles(ctx, people);
   if (view.tool && view.hover) drawGhost(ctx, view);
   drawPopups(ctx);
   drawSpectacle(ctx, t);

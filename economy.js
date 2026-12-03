@@ -16,6 +16,7 @@ import { GameState, CATALOG, STAFF_TYPES, RESEARCH, TICKS_PER_HOUR, nextWing, ea
 import { Staff, packStaff, unpackStaff, dispatchJanitors } from './staff.js';
 import { rollEvents, eventHooks } from './events.js';
 import { checkGoals, assetValue } from './goals.js';
+import { seasonTick } from './season.js';
 
 export const hooks = { notify: () => {}, bankrupt: () => {}, win: () => {} }; // wired up by main.js
 
@@ -72,6 +73,7 @@ export function tickEconomy() {
   for (const st of s.staff) st.tickSim();
   roomItemsTick();
   callsTick();
+  seasonTick(); // Season mode only (season.js)
 
   const r = s.research;
   if (r.active && --r.active.remaining <= 0) {
@@ -80,7 +82,7 @@ export function tickEconomy() {
     r.active = null;
   }
   s.stats.peak = Math.max(s.stats.peak || 0, s.guests.length);
-  checkGoals(hooks.notify, hooks.win);
+  if (!GameState.season) checkGoals(hooks.notify, hooks.win); // a season has its own goal: the bank
 }
 
 // Called once per in-game hour: pays upkeep and wages, closes the ledger hour.

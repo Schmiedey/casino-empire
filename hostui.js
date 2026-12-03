@@ -1,0 +1,99 @@
+// The high-roller panel (Season mode), down the left side: one card per VIP on the floor with what the house is up
+// or down on them, their bets, their mood, and what they need right now with how long you have. Their cards keep
+// their buttons between refreshes (only the numbers change), so a click is never lost to a redraw.
+import { GameState, fmtMoney } from './state.js';
+import { vipsHere, act, blocked, budgetLeft, moveCost, resultOf, STYLES, COMPS, hostHooks } from './host.js';
+import { callHooks } from './calls.js';
+import { sfx } from './sound.js';
+
+const $ = id => document.getElementById(id);
+const short = n => (Math.abs(n) >= 1000 ? `$${(Math.abs(n) / 1000).toFixed(Math.abs(n) >= 10000 ? 0 : 1)}k` : `$${Math.round(Math.abs(n))}`);
+const cards = new Map();
+let open = null; // the card with its moves showing when nothing needs attention
+const MOVE_LABEL = { drink: 'Drinks', dinner: 'Dinner', suite: 'Suite', credit: 'Marker', rebate: 'Rebate', raise: 'Limit up', lower: 'Limit down', door: 'Show out' };
+const MOVE_TIP = {
+  drink: 'A round on the house: a little happier, 20 more minutes', dinner: 'Dinner and a show: much happier, an hour more, settles a winner or a loser',
+  suite: 'A suite for the night: they stay until closing and come back another night', credit: 'Lend them half their bankroll in chips; most pay it back',
+  rebate: 'Refund a tenth of what they lose when they leave: calms a loser and brings them back', raise: 'Double their bets: twice the action, twice the swing',
+  lower: 'Halve their bets: a safer night when the bank is due', door: 'Escort them out. Right for a card counter; an insult to anyone else',
+};
+
+export function initHostUI() {
+  let el = $('vips');
+  if (!el) {
+    el = document.createElement('section'); el.id = 'vips'; el.setAttribute('aria-label', 'High rollers');
+    $('left-col').append(el);
+    el.addEventListener('click', onClick);
+  }
+  el.innerHTML = '<div class="vips-head"><b>High rollers</b><span id="vips-budget"></span></div><div id="vips-list"></div><p id="vips-empty" class="dim">Nobody big on the floor yet.</p>';
+  cards.clear();
+  hostHooks.arrive = g => { sfx('vip'); hostHooks.notify(`${g.vip.name} just walked in with ${fmtMoney(g.vip.bank)} to play.`, 'goal'); };
+}
+
+function onClick(e) {
+  const card = e.target.closest('.vip'), g = card && vipsHere().find(x => x.id === Number(card.dataset.id));
+  if (!g) return;
+  const b = e.target.closest('[data-move]');
+  if (b) {
+    const why = act(g, b.dataset.move);
+    sfx(why ? 'error' : b.dataset.move === 'door' ? 'click' : 'cash');
+    if (why) hostHooks.notify(why, 'bad');
+    return renderVips();
+  }
+  if (e.target.closest('.vip-name')) { callHooks.focus(g); return; }
+  open = open === g.id ? null : g.id;
+  renderVips();
+}
+
+function makeCard(g) {
+  const el = document.createElement('article');
+  el.className = 'vip'; el.dataset.id = g.id;
+  el.innerHTML = `<div class="vip-top"><button type="button" class="vip-name" title="Show me">${g.vip.name}</button><span class="vip-style"></span></div>
+    <div class="vip-row"><span class="vip-res"></span><span class="vip-bets dim"></span></div>
+    <div class="vip-mood"><i></i></div><div class="vip-need hidden"><span></span><em><i></i></em></div>
+    <div class="vip-moves hidden">${Object.keys(MOVE_LABEL).map(m => `<button type="button" data-move="${m}" title="${MOVE_TIP[m]}">${MOVE_LABEL[m]}<small></small></button>`).join('')}</div>`;
+  return el;
+}
+
+// Called with the rest of the interface after every sim tick (main.js syncUI).
+export function renderVips() {
+  const list = $('vips-list'), s = GameState.season;
+  if (!list || !s) return;
+  const h = s.host;
+  $('vips-budget').textContent = `Comps ${short(budgetLeft())} of ${short(h.budget)}`;
+  const here = vipsHere().filter(g => g.state !== 'LEAVING');
+  for (const [id, el] of cards) if (!here.some(g => g.id === id)) { el.remove(); cards.delete(id); }
+  here.sort((a, b) => (b.vip.need ? 1 : 0) - (a.vip.need ? 1 : 0) || a.id - b.id);
+  for (const g of here) {
+    let el = cards.get(g.id);
+    if (!el) { el = makeCard(g); cards.set(g.id, el); }
+    list.append(el); // keeps the order: who needs you first
+    const v = g.vip, res = resultOf(g), shown = v.known ? 'counter' : v.style === 'counter' ? 'steady' : v.style; // a counter passes for a steady player until spotted
+    el.querySelector('.vip-style').textContent = (v.known ? 'Card counter' : STYLES[shown].name) + (v.regular ? ' · regular' : '') + (v.limit !== 1 ? ` · limit x${v.limit}` : '');
+    el.querySelector('.vip-style').title = STYLES[shown].blurb;
+    const r = el.querySelector('.vip-res');
+    r.textContent = `House ${res >= 0 ? '+' : '-'}${short(res)}`; r.className = `vip-res ${res >= 0 ? 'up' : 'down'}`;
+    el.querySelector('.vip-bets').textContent = v.hands ? `bets ${short(v.lo)} to ${short(v.hi)}` : 'finding a table';
+    const mood = el.querySelector('.vip-mood i');
+    mood.style.width = `${Math.round(g.happiness)}%`; mood.className = g.happiness < 35 ? 'low' : g.happiness > 65 ? 'high' : '';
+    const need = el.querySelector('.vip-need');
+    need.classList.toggle('hidden', !v.need);
+    if (v.need) {
+      need.querySelector('span').textContent = v.need.text;
+      need.querySelector('i').style.width = `${Math.max(0, (v.need.until - GameState.tick) / (v.need.until - v.need.from)) * 100}%`;
+    }
+    el.classList.toggle('needs', !!v.need);
+    const showMoves = !!v.need || open === g.id;
+    el.querySelector('.vip-moves').classList.toggle('hidden', !showMoves);
+    if (showMoves) for (const b of el.querySelectorAll('[data-move]')) {
+      const m = b.dataset.move, why = blocked(g, m), cost = moveCost(g, m);
+      b.disabled = !!why; b.title = why || MOVE_TIP[m];
+      b.querySelector('small').textContent = cost ? short(cost) : '';
+    }
+  }
+  $('vips-empty').classList.toggle('hidden', here.length > 0);
+}
+
+// For the pace: someone needs the host, or has just arrived.
+export const vipsWaiting = () => vipsHere().some(g => g.state !== 'LEAVING' && (g.vip.need || GameState.tick - g.vip.since < 4));
+export { COMPS };

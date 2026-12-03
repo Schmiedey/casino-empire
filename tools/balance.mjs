@@ -44,7 +44,13 @@ const LAYOUTS = {
   tables: [...row('blackjack_table', 4, 4, 4, 4), ['roulette_table', 4, 16], ['roulette_table', 10, 16], ...BASICS, ['drink_bar', 16, 9], ['restroom', 20, 9], ['cashier_cage', 20, 15], ...hires('dealer', 6), ...hires('janitor', 2), ...hires('guard', 2)],
 };
 
-if (scenario === 'bot' || scenario === 'chain') {
+if (scenario === 'season') { // node tools/balance.mjs season <seed> [host|idle]
+  const { playSeason } = await import('./seasonbot.mjs');
+  let a = (Number(process.argv[3]) || 1) >>> 0; // seeded like the other scenarios
+  Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const seed = Number(process.argv[3]) || 1, r = playSeason(process.argv[4] || 'host');
+  console.log('RESULT ' + JSON.stringify({ seed, ...r }));
+} else if (scenario === 'bot' || scenario === 'chain') {
   const chainMode = scenario === 'chain';
   if (difficulty) setDifficulty(difficulty);
   const bot = makeBot(), log = [], curve = {}; // curve: net worth in $k at the start of days 10, 20, 30...

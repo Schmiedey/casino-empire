@@ -12,7 +12,7 @@ const MOODS = ['Fun', 'Confusing', 'Too slow', 'Too hard', 'Broken'];
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function context() {
   const s = GameState;
-  return `Day ${s.day}, ${s.difficulty}, ${s.reputation.toFixed(1)} stars, net worth ${fmtMoney(netWorth())}, license step ${s.goals.index}, screen ${innerWidth}x${innerHeight}, ${navigator.userAgent}`;
+  return `Day ${s.day}, ${s.difficulty}, ${s.reputation.toFixed(1)} stars, net worth ${fmtMoney(netWorth())}, ${s.season ? `season night ${s.season.night}` : `license step ${s.goals.index}`}, screen ${innerWidth}x${innerHeight}, ${navigator.userAgent}`;
 }
 
 export const feedbackHTML = () => `<p class="feedback">Something broken, confusing or not fun? <button type="button" data-feedback>Tell me in a few words</button>. It shapes what gets built next.</p>`;

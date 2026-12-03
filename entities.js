@@ -176,7 +176,7 @@ export class Guest extends Mover {
   }
 
   chooseGame(exclude) {
-    const cands = GameState.objects.filter(o => isGame(o) && o !== exclude && betOf(o) <= this.cash && isOpen(o, this) && itemLikes(this, o) > 0);
+    const cands = GameState.objects.filter(o => isGame(o) && o !== exclude && betOf(o) <= this.cash && isOpen(o, this) && itemLikes(this, o) > 0 && !(this.vip && betOf(o) < 100)); // high rollers do not play the slots
     const weight = o => {
       const bet = betOf(o);
       let w = appealOf(o) / (1 + Math.hypot(o.x + o.w / 2 - this.x, o.y + o.h / 2 - this.y) / 10);
@@ -185,6 +185,7 @@ export class Guest extends Mover {
       if (this.whale && bet >= 100) w *= 3;
       w *= personaLikes(this, o) * roomAppeal(o, this) * itemLikes(this, o);
       if (this.leader && this.leader.target === o) w *= 5; // entourage sticks with the whale
+      if (this.vip) w *= this.counter ? (o.type === 'blackjack_table' ? 12 : .1) : 4; // host.js: high rollers want the tables; counters want blackjack
       return w;
     };
     while (cands.length) {
@@ -194,7 +195,7 @@ export class Guest extends Mover {
       const [pick] = cands.splice(i, 1);
       if (this.goTo(pick, 'game')) return true;
     }
-    return false;
+    return !!this.seatMe?.(exclude); // host.js: the pit makes room for a high roller
   }
 
   // Winners stop at the cage on their way out; one attempt per visit.
@@ -223,6 +224,7 @@ export class Guest extends Mover {
   finish() {
     this.dead = true;
     if (this.whale) whaleExit(this);
+    this.onExit?.(this);
     const s = GameState;
     const exits = (s.stats.exits ||= {}), needs = (s.stats.needs ||= {});
     const why = this.why || 'done';
@@ -279,7 +281,7 @@ export class Guest extends Mover {
     } else if (this.state === 'GAMBLING') {
       const need = this.needAmenity();
       if (need && this.startAmenity(need)) return;
-      if (++this.timer >= CATALOG[this.target.type].playTicks) { this.timer = 0; this.resolveBet(); }
+      if (++this.timer >= (this.vipPace || CATALOG[this.target.type].playTicks)) { this.timer = 0; this.resolveBet(); }
     } else if (this.state === 'SEEKING_AMENITY' && this.using && --this.timer <= 0) this.finishAmenity();
   }
 
@@ -339,14 +341,13 @@ export class Guest extends Mover {
   }
 
   resolveBet() {
-    const obj = this.target, bet = Math.min(betOf(obj) * (this.vipRaise ? 2 : 1), this.cash);
-    const edge = this.cheater ? -0.15 : edgeOf(obj);
+    const obj = this.target, bet = Math.min(this.nextBet ? this.nextBet(obj) : betOf(obj) * (this.vipRaise ? 2 : 1), this.cash);
+    const edge = this.cheater ? -0.15 : this.vipEdge ? this.vipEdge(obj) : edgeOf(obj);
     obj.rounds++; theoWin(bet * edge);
     const won = Math.random() < 0.5 - edge / 2;
     if (won) {
       this.cash += bet; earn(-bet, 'payout'); obj.profit -= bet;
-      this.happiness = Math.min(100, this.happiness + 10);
-      this.tilt = Math.max(0, this.tilt - 8);
+      if (!this.vipRound) { this.happiness = Math.min(100, this.happiness + 10); this.tilt = Math.max(0, this.tilt - 8); }
       if (this.cheater) this.stolen += bet;
       if (!tryJackpot(this, obj, bet)) {
         if (bet >= 100 || Math.random() < 0.3) this.say('Win!', 'good');
@@ -355,12 +356,12 @@ export class Guest extends Mover {
       addPopup(this.x, this.y, `-$${bet}`, '#ff9d8c');
     } else {
       this.cash -= bet; earn(bet, 'game'); obj.profit += bet; feedJackpot(obj, bet);
-      this.happiness -= 1.5;
-      this.tilt += this.calm > 0 ? 2 : 5;
+      if (!this.vipRound) { this.happiness -= 1.5; this.tilt += this.calm > 0 ? 2 : 5; }
       sfx(CATALOG[obj.type].requiresDealer ? 'chip' : 'slot');
       addPopup(this.x, this.y, `+$${bet}`, '#a6ecbd');
     }
-    this.happiness = clamp(this.happiness + (0.08 - edgeOf(obj)) * 15, 0, 100);
+    if (this.vipRound) this.vipRound(won, bet, obj);
+    else this.happiness = clamp(this.happiness + (0.08 - edgeOf(obj)) * 15, 0, 100);
     onRound(this, obj, won, bet);
 
     if (this.tilt > 90) { this.say('Tilted', 'bad'); this.happiness -= 10; return this.startLeaving('tilted'); }

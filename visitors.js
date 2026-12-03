@@ -18,7 +18,7 @@ const nudgeRep = d => { GameState.reputation = Math.max(0, Math.min(5, GameState
 
 // ---- celebrities -----------------------------------------------------------------------
 const CELEBS = [
-  { name: 'Johnny Velvet', sprite: 'crooner', reason: 'Between shows at the Sands' },
+  { name: 'Johnny Velvet', sprite: 'crooner', reason: 'Between shows at the Starlite' },
   { name: 'Rita Marlowe', sprite: 'starlet', reason: 'In town for a film premiere' },
   { name: 'The Great Mystico', sprite: 'magician', reason: 'Looking for a new stage' },
   { name: 'Bobby Rocket', sprite: 'elvis', reason: 'On a rockabilly tour' },

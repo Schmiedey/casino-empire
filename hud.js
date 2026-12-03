@@ -160,10 +160,14 @@ function renderFlyout() {
 }
 
 // The bankroll counter: digits roll on reels, and the bulbs chase on a big gain.
-let cashPattern = '', lastCash = null, chaseTimer, lastRoll = 0;
+let cashPattern = '', lastCash = null, chaseTimer, lastRoll = 0, cashLater = 0, cashNext = 0;
 function setCash(n) {
-  const now = performance.now();
-  if (now - lastRoll < 420 && lastCash !== null) return; // keep the reels readable at high speed
+  const now = performance.now(), wait = 420 - (now - lastRoll);
+  if (wait > 0 && lastCash !== null) { // keep the reels readable at high speed, but always land on the latest figure
+    cashNext = n; // (the clock may stop right after, e.g. a season morning, and nothing would update it again)
+    if (!cashLater) cashLater = setTimeout(() => { cashLater = 0; lastRoll = 0; setCash(cashNext); }, wait);
+    return;
+  }
   lastRoll = now;
   const s = fmtMoney(n), el = $('cash'), pattern = s.replace(/\d/g, '0');
   if (pattern !== cashPattern) {

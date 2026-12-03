@@ -34,7 +34,7 @@ export function tryJackpot(guest, obj, bet) {
   fireworks(obj.x + obj.w / 2, obj.y + obj.h / 2, pay >= 5000 ? 8 : 5);
   GameState.stats.jackpots = (GameState.stats.jackpots || 0) + 1;
   chatter(`Jackpot! ${fmtMoney(pay)} at ${CATALOG[obj.type].name}. The whole room turns to look.`, 'good');
-  vipHooks.notify(`Jackpot! A guest hit ${fmtMoney(pay)} at ${CATALOG[obj.type].name}`);
+  if (pay < 1000) vipHooks.notify(`Jackpot! A guest hit ${fmtMoney(pay)} at ${CATALOG[obj.type].name}`); // the banner covers bigger ones
   return true;
 }
 

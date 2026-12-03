@@ -18,6 +18,7 @@ export function celebrate(gx, gy, amount = 60) {
     confetti.push({ gx, gy, z: 40 + rnd() * 30, vx: (rnd() - 0.5) * 5, vy: (rnd() - 0.5) * 5, vz: 160 + rnd() * 220,
       spin: rnd() * 6, rate: 4 + rnd() * 8, color: COLORS[i % COLORS.length], age: 0, life: 2.6 + rnd() * 1.4 });
   }
+  if (confetti.length > 500) confetti.splice(0, confetti.length - 500); // a burst of wins while the clock runs fast
   shake = Math.max(shake, Math.min(1, amount / 80));
 }
 // A short shake that fades: main.js adds this to the camera for the frame it draws.

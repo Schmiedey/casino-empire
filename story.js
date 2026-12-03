@@ -30,7 +30,7 @@ const BEATS = {
     when: s => s.goals.index >= 2 || s.day >= 12,
     card: () => ({
       kicker: 'The lounge', title: 'Johnny Velvet wants a residency',
-      body: '<p>The crooner who packed the Sands last spring is between bookings. His manager asks <b>$12,000</b> for three nights in your lounge. The crowds follow him everywhere.</p>',
+      body: '<p>The crooner who packed the Starlite last spring is between bookings. His manager asks <b>$12,000</b> for three nights in your lounge. The crowds follow him everywhere.</p>',
       choices: [
         { label: 'Book him', sub: '-$12,000. Busier floor and more whales for three days', act: () => { earn(-12000, 'promo'); flags().crooner = 72; } },
         { label: 'Pass', sub: 'Keep the money' },
@@ -63,7 +63,7 @@ const BEATS = {
       body: '<p>The paper\'s nightlife writer will review the place if you cover her room and her tab, about <b>$3,000</b>. She is kind to clean, lively rooms and brutal to the rest.</p>',
       choices: [
         { label: 'Roll out the carpet', sub: '-$3,000. She judges the floor in 12 hours', act: () => { earn(-3000, 'promo'); flags().critic = 12; } },
-        { label: 'No comps', sub: 'She goes to the Flamingo instead' },
+        { label: 'No comps', sub: 'She goes to the Silver Spur instead' },
       ],
     }),
   },

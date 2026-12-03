@@ -38,6 +38,8 @@ import { heistHooks } from './heist.js';
 import { trophyHooks } from './trophies.js';
 import { dailyHooks } from './daily.js';
 import { chatterTick, renderChatter, initChatter } from './chatter.js';
+import { initSeasonUI, renderSeason, seasonPace, seasonUI } from './seasonui.js';
+import { OPEN as OPEN_HOUR } from './season.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -57,7 +59,7 @@ function fitCamera() {
   camera.y += 20;
 }
 
-function syncUI() { updateHUD(); refreshInspector(); refreshModal(); }
+function syncUI() { updateHUD(); refreshInspector(); refreshModal(); renderSeason(); }
 
 // ---- tools -----------------------------------------------------------------
 function setTool(tool) {
@@ -87,8 +89,9 @@ function undo() {
 }
 // Skipping the quiet hours (the skip button, or 4): the simulation runs flat out, 24 game minutes a frame,
 // moving people in the same small steps as a normal tick, until noon, a card, a pause or bankruptcy stops it.
-let skipping = false;
+let skipping = false, skipTarget = null, lastPace = null; // skipTarget: a minute of the day to run to (Season mode's days)
 const busy = () => GameState.bankrupt || cardOpen() || blackjackOpen() || minigameOpen();
+seasonUI.skipTo = m => { skipping = true; skipTarget = m; GameState.tickSpeed = 4; };
 function skipQuiet() {
   if (skipping) { skipping = false; GameState.tickSpeed = 1; return syncUI(); } // a second press stops it
   if (!quietHours() || busy() || !started) return sfx('error');
@@ -99,7 +102,7 @@ function skipStep() {
   for (let i = 0; i < 24 && skipping; i++) {
     simTick();
     for (let k = 0; k < 5; k++) { updateGuests(0.1, 1); GameState.staff.forEach(s => s.update(0.1, 1)); GameState.boss?.update(0.1, 1); }
-    if (!quietHours() || busy() || GameState.tickSpeed === 0) skipping = false;
+    if ((skipTarget != null ? GameState.timeOfDay === skipTarget : !quietHours()) || busy() || GameState.tickSpeed === 0) { skipping = false; skipTarget = null; }
   }
   if (!skipping && !busy() && GameState.tickSpeed) GameState.tickSpeed = 1;
   syncUI();
@@ -277,6 +280,9 @@ function frame(now) {
   if (keys.has('d') || keys.has('arrowright')) camera.x -= speed;
   keepMapOnScreen();
 
+  const pace = seasonPace(); // Season mode: fast while nobody needs the host, normal speed when somebody does
+  if (pace === 'day') { if (!skipping && !busy()) seasonUI.skipTo(OPEN_HOUR); lastPace = null; }
+  else if (typeof pace === 'number' && pace !== lastPace && !skipping && !busy()) { GameState.tickSpeed = pace; lastPace = pace; updateHUD(); }
   if (skipping) skipStep();
   else {
     tickAcc += dt * 1000 * GameState.tickSpeed;
@@ -367,6 +373,7 @@ function begin(restored) {
   syncUI();
   $('title').classList.add('leaving');
   setTimeout(() => $('title').classList.add('hidden'), 600);
+  initSeasonUI(toast);
   toast(restored ? 'Welcome back. Your casino is just as you left it.' : 'The Boss is on the floor! Right-click to move, click to dress, or place games to grow your crowd.');
 }
 

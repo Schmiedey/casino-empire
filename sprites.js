@@ -42,14 +42,22 @@ const TONES = {
   neutral: { bg: 'rgba(18,19,26,.92)', ink: '#ececf2', edge: 'rgba(255,255,255,.18)' },
 };
 
-export function drawBubble(ctx, m) {
-  const b = m.thoughtBubble;
-  if (!b) return;
-  const z = Math.max(0.8, camera.zoom), p = gridToScreen(m.x, m.y), tone = TONES[b.tone] || TONES.neutral;
+// Where a person's bubble would sit on screen (renderer.js uses it to keep bubbles from piling up).
+export function bubbleRect(ctx, m) {
+  const z = Math.max(0.8, camera.zoom), p = gridToScreen(m.x, m.y);
   ctx.save();
   ctx.font = `600 ${12.5 * z}px "Inter", sans-serif`;
-  const w = ctx.measureText(b.text).width + 14 * z, h = 19 * z;
-  const x = p.x - w / 2, y = p.y - 52 * camera.zoom - h;
+  const w = ctx.measureText(m.thoughtBubble.text).width + 14 * z, h = 19 * z;
+  ctx.restore();
+  return { x: p.x - w / 2, y: p.y - 52 * camera.zoom - h, w, h, p, z };
+}
+
+export function drawBubble(ctx, m, r = bubbleRect(ctx, m)) {
+  const b = m.thoughtBubble;
+  if (!b) return;
+  const { x, y, w, h, p, z } = r, tone = TONES[b.tone] || TONES.neutral;
+  ctx.save();
+  ctx.font = `600 ${12.5 * z}px "Inter", sans-serif`;
   ctx.globalAlpha = Math.min(1, b.timer / 0.3);
   ctx.fillStyle = tone.bg; ctx.strokeStyle = tone.edge; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 3 * z); ctx.fill(); ctx.stroke();

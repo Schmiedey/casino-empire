@@ -1,4 +1,5 @@
-// Day/night cycle: the floor grade, the sky behind the building and the neon gain all follow the clock.
+// Day/night cycle: the floor grade and the neon gain follow the clock. The sky and the city around the casino
+// have their own hours in district.js; the backdrop column below is no longer drawn.
 import { GameState } from './state.js';
 
 // [hour, floor tint (multiply), backdrop glow, neon gain]. A modern resort is lit around the clock: the floor
@@ -31,7 +32,6 @@ export const gradeFor = (minutes = GameState.timeOfDay) => {
   const [r, g, b] = at(minutes).tint;
   return `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
 };
-export const backdropFor = (minutes = GameState.timeOfDay) => `rgb(${at(minutes).back.map(Math.round).join(',')})`;
 export const neon = (minutes = GameState.timeOfDay) => at(minutes).neon;
 // At dusk (6:30 to 6:50 PM) the neon stutters on before it settles: a multiplier for glow and bloom.
 export function neonFlicker(t) {

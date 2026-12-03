@@ -17,9 +17,10 @@ export function jackpotBurst(obj, amount, money) {
     const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 3.2;
     coins.push({ gx: cx, gy: cy, z: 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 260 + Math.random() * 360, spin: Math.random() * 6, age: 0 });
   }
+  if (coins.length > 280) coins.splice(0, coins.length - 280); // the dice above are rolled either way
   flashes.push({ gx: cx, gy: cy, age: 0 });
   celebrate(cx, cy, 90);
-  announce('JACKPOT', `${money(amount)} paid out`);
+  if (amount >= 1000) announce('JACKPOT', `${money(amount)} paid out`); // small ones keep the coins and the chatter line, not the banner
   sfx('jackpot');
 }
 
@@ -28,6 +29,7 @@ export function jackpotBurst(obj, amount, money) {
 let fwSeed = 12345;
 const fwRand = () => ((fwSeed = (fwSeed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
 export function fireworks(gx, gy, count = 5) {
+  if (rockets.length > 16) return;
   for (let i = 0; i < count; i++) rockets.push({ gx: gx + (fwRand() - 0.5) * 6, gy: gy + (fwRand() - 0.5) * 6, z: 0, vz: 420 + fwRand() * 160, delay: i * 0.35, color: FW_COLORS[i % FW_COLORS.length] });
 }
 
