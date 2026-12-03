@@ -1,8 +1,8 @@
 // Plays Season mode headlessly (node tools/balance.mjs season <seed> [host|idle]): a host who answers what a
 // sensible player would, or one who never touches the VIP panel. The gap between them is what hosting is worth.
-import { GameState as G, advanceTick } from '../state.js';
+import { GameState as G, advanceTick, CATALOG, placeObject, checkPlacement, isUnlocked } from '../state.js';
 import { tickGuests, updateGuests } from '../entities.js';
-import { tickEconomy, hourly } from '../economy.js';
+import { tickEconomy, hourly, hire } from '../economy.js';
 import { startSeason, pickCard, openNight } from '../season.js';
 import { vipsHere, act, budgetLeft } from '../host.js';
 import { netWorth } from '../goals.js';
@@ -35,11 +35,20 @@ function hostPolicy() {
 // Both bots take cards in the same order of preference, so the only difference between them is the hosting.
 const LIKES = ['eye_sky', 'host_budget', 'charm', 'markers', 'suites', 'late_licence', 'deep_pockets', 'refinance', 'rebates', 'high_limits', 'whale_week', 'junket'];
 
+// BUILD=1: each morning, add one table and its dealer while the bankroll covers the next payment with $20,000 to spare.
+function buildMorning() {
+  const next = nextPayment(), spare = G.cash - (next ? next.amount : 0) - 20000;
+  const t = ['blackjack_table', 'three_card_table'].find(id => isUnlocked(id) && CATALOG[id].cost + 1500 <= spare);
+  if (!t) return;
+  for (let y = 13; y < 22; y++) for (let x = 1; x < 23; x++) if (checkPlacement(t, x, y, 0).valid && placeObject(t, x, y, 0)) { hire('dealer'); return; }
+}
+
 export function playSeason(mode = 'host') {
   startSeason();
   const picks = [];
   for (let t = 0; t < 13 * 1440 && !G.season.over; t++) {
     const s = G.season;
+    if (s.phase === 'morning' && !s.over && process.env.BUILD) buildMorning();
     if (s.phase === 'morning' && !s.over) { const c = [...s.offer].sort((a, b) => LIKES.indexOf(a) - LIKES.indexOf(b))[0]; picks.push(c); pickCard(c); openNight(); }
     tick();
     if (mode === 'host') hostPolicy();
