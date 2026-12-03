@@ -19,6 +19,7 @@ export function blocked(g, id) {
   const b = GameState.boss, wait = (ready()[id] || 0) - GameState.tick;
   if (!b) return 'No Boss on the floor';
   if (g.dead || g.state === 'LEAVING') return 'They are on their way out';
+  if (g.vip) return 'High rollers are hosted from their panel'; // so a free handshake cannot stand in for a comp
   if (b.errand && b.errand.guest !== g) return 'The Boss is busy';
   if (b.errand?.guest === g) return 'On the way';
   if (wait > 0) return `Ready in ${wait} min`;

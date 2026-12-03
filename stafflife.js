@@ -65,11 +65,11 @@ export function staffLifeTick() {
     if (!t) continue;
     const k = levelOf(s);
     if (s.role === 'dealer' || (s.role === 'entertainer' && s.table)) {
-      if (s.table && s.atPost && s.role === 'dealer') for (const g of s.table.users) t[2](s, g, k);
-      else if (s.table && s.atPost) for (const g of GameState.guests) if (Math.hypot(g.x - s.x, g.y - s.y) < RANGE.entertainer) t[2](s, g, k);
+      if (s.table && s.atPost && s.role === 'dealer') for (const g of s.table.users) if (!g.vip) t[2](s, g, k);
+      else if (s.table && s.atPost) for (const g of GameState.guests) if (!g.vip && Math.hypot(g.x - s.x, g.y - s.y) < RANGE.entertainer) t[2](s, g, k);
       continue;
     }
     if (t[2].length === 1) { t[2](s); continue; } // traits about the staff member themselves
-    for (const g of GameState.guests) if (!g.dead && Math.hypot(g.x - s.x, g.y - s.y) < RANGE[s.role]) t[2](s, g, k);
-  }
+    for (const g of GameState.guests) if (!g.dead && !g.vip && Math.hypot(g.x - s.x, g.y - s.y) < RANGE[s.role]) t[2](s, g, k);
+  } // a Season high roller's mood is the host's job, so staff traits leave them alone (the season bot never sees traits)
 }

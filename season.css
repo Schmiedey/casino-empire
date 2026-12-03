@@ -72,3 +72,6 @@ body.season #left-col { width: 292px; }
   body.season #left-col { width: calc(100vw - 24px); }
   #vips { max-height: 38vh; }
 }
+/* Where the centred call panel would reach the high-roller column, it comes up above the dock instead, so a rush
+   or a pit call never covers a high roller who needs the host. */
+@media (max-width: 1060px) { body.season #pitcall { top: auto; bottom: 136px; } }

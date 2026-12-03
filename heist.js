@@ -15,7 +15,7 @@ const CREW = 3, ROB_TICKS = 18, MIN_DAY = 8, GAP_DAYS = 5, CHANCE = 0.12;
 // Once an in-game hour (economy.hourly).
 export function heistHour() {
   const s = GameState, hr = Math.floor(s.timeOfDay / 60);
-  if (!heistHooks.on || s.bankrupt || s.day < MIN_DAY || hr < 1 || hr > 4) return;
+  if (!heistHooks.on || s.season || s.bankrupt || s.day < MIN_DAY || hr < 1 || hr > 4) return;
   if (s.day - (s.stats.lastHeist || 0) < GAP_DAYS || Math.random() > CHANCE) return;
   startHeist();
 }

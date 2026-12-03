@@ -10,7 +10,7 @@ import { spawnVip, hostTick, collectMarkers, vipsHere } from './host.js';
 
 export const seasonHooks = { morning: null, notify: () => {} }; // set by seasonui.js
 export const NIGHTS = 10, OPEN = 19 * 60, CLOSE = 3 * 60;
-const PAYMENTS = { 4: 72000, 7: 165000, 10: 300000 }; // the season bot survives 43 seasons in 48 hosting, 6 doing nothing
+const PAYMENTS = { 4: 72000, 7: 165000, 10: 300000 }; // the season bot survives 44 seasons in 48 hosting, 34 distracted, 6 doing nothing
 const BEST = 'casino-empire-season';
 
 export const CARDS = {

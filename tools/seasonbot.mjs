@@ -1,5 +1,5 @@
-// Plays Season mode headlessly (node tools/balance.mjs season <seed> [host|idle]): a host who answers what a
-// sensible player would, or one who never touches the VIP panel. The gap between them is what hosting is worth.
+// Plays Season mode headlessly (node tools/balance.mjs season <seed> [host|human|idle]): a host who answers what a
+// sensible player would at once, the same host distracted (human), or one who never touches the VIP panel. The gap between them is what hosting is worth.
 import { GameState as G, advanceTick, CATALOG, placeObject, checkPlacement, isUnlocked } from '../state.js';
 import { tickGuests, updateGuests } from '../entities.js';
 import { tickEconomy, hourly, hire } from '../economy.js';
@@ -14,19 +14,26 @@ function tick() {
 }
 
 // A sensible host: show out the card counters by their tell, keep winners and the bored at the table with a
-// meal or a drink, calm losers with dinner (a rebate once the comp budget is spent), lend to the broke if they are in a
+// meal or a drink, calm losers with a loss rebate (dinner if they already have one), lend to the broke if they are in a
 // good mood, and raise the limit for steady players when the bankroll can take a bad night. It no longer lowers
 // limits before a payment: over 48 seeds that cost more seasons than it saved.
 import { nextPayment } from '../season.js';
 const OFF = (process.env.OFF || '').split(','); // OFF=drink,raise switches moves off, to see what each is worth
 const actx = (g, m) => OFF.includes(m) ? 'off' : act(g, m);
-function hostPolicy() {
+// human: the same choices made by a distracted person. A need is seen 3 to LATE game minutes after it starts and
+// missed altogether MISS of the time (decided by a hash of the guest and the moment, so the game's dice are untouched),
+// and the unprompted moves (show-outs, limit raises) are only made when they look over the panel, every 15 minutes.
+const MISS = +(process.env.MISS ?? .3), LATE = +(process.env.LATE ?? 20);
+const hash = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 2654435761) ^ Math.imul(b + 1, 40503); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+const sees = (g, n) => hash(g.id, n.from) >= MISS && G.tick - n.from >= 3 + Math.floor(hash(g.id + 7919, n.from) * (LATE - 2));
+function hostPolicy(human) {
   const next = nextPayment(), tight = next && next.night === G.season.night && G.cash < next.amount * 1.5;
   for (const g of vipsHere()) {
+    if (human && (g.vip.need ? !sees(g, g.vip.need) : G.tick % 15)) continue;
     const v = g.vip, need = v.need?.kind, spread = v.hands >= 8 ? v.hi / v.lo : 1, down = (v.bank + v.credit - g.cash) / v.bank;
     if (v.known || spread >= 8) { actx(g, 'door'); continue; }
     if (need === 'up') actx(g, budgetLeft() > 9000 ? 'suite' : 'dinner') && actx(g, 'drink');
-    else if (need === 'tilt') (actx(g, 'dinner') && actx(g, 'rebate')) && actx(g, 'drink'); // a rebate once the comp budget is spent: it is paid at the door
+    else if (need === 'tilt') (actx(g, 'rebate') && actx(g, 'dinner')) && actx(g, 'drink'); // rebate first: it costs nothing until they leave
     else if (need === 'broke' && g.happiness >= 40 && v.style !== 'hothead' && !tight) actx(g, 'credit');
     else if (need === 'bored') actx(g, 'drink');
     else if (!tight && v.style === 'steady' && v.limit === 1 && v.hands > 10 && g.happiness > 55 && G.cash > 60000) actx(g, 'raise');
@@ -51,7 +58,7 @@ export function playSeason(mode = 'host') {
     if (s.phase === 'morning' && !s.over && process.env.BUILD) buildMorning();
     if (s.phase === 'morning' && !s.over) { const c = [...s.offer].sort((a, b) => LIKES.indexOf(a) - LIKES.indexOf(b))[0]; picks.push(c); pickCard(c); openNight(); }
     tick();
-    if (mode === 'host') hostPolicy();
+    if (mode !== 'idle') hostPolicy(mode === 'human');
   }
   const s = G.season, reports = s.reports;
   return { mode, over: s.over, night: s.night, worth: Math.round(netWorth()), cash: Math.round(G.cash), stars: +G.reputation.toFixed(2),

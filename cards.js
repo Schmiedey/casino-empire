@@ -9,6 +9,7 @@ let open = false, resume = 1;
 // within three hours of the last card of any kind. Urgent ones (a crisis) skip the daily count, not the gap.
 let lastTick = -1e9, budgetDay = 0, spent = 0;
 export function claimCard(urgent = false) {
+  if (GameState.season) return false; // a season has its own card each morning: no story beats, rival moves, bookings or crises
   if (budgetDay !== GameState.day) { budgetDay = GameState.day; spent = 0; }
   if (open || Math.abs(GameState.tick - lastTick) < 180 || (!urgent && spent >= 1)) return false;
   if (!urgent) spent++;

@@ -16,7 +16,7 @@ export function reactWin(g, bet) {
   if (!reactHooks.on || (bet < (late ? 40 : 100) && !g.whale)) return;
   const big = bet >= 1000;
   for (const o of GameState.guests) {
-    if (o === g || !near(o, g, big ? 6 : 2.6)) continue;
+    if (o === g || o.vip || !near(o, g, big ? 6 : 2.6)) continue; // a high roller's mood is the host's job
     if (big) o.faceToward(g.x, g.y);
     if (free(o) && rnd() < (big ? 0.5 : 0.35)) {
       o.say(pickOf(['Nice one!', 'Whoa!', 'Lucky!', 'Way to go!', 'Let it ride!']), 'good', 2);
@@ -37,7 +37,7 @@ export function reactionsTick() {
     if (other) {
       other.faceToward(hot.x, hot.y);
       other.say(pickOf(['Hey, easy!', 'Relax, buddy', 'Somebody call security']), 'bad', 2.4);
-      other.happiness -= 3;
+      if (!other.vip) other.happiness -= 3;
     }
     const guard = GameState.staff.find(s => s.role === 'guard' && near(s, hot, 5));
     if (guard) { guard.say('Settle down, folks', 'neutral', 2.2); hot.tilt = Math.max(0, hot.tilt - 25); }
