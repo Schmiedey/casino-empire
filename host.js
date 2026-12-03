@@ -16,6 +16,7 @@ const VIP_SPRITES = ['whale', 'mogul', 'crooner', 'starlet', 'tycoon', 'showgirl
 // A hand a minute at 1% of the bankroll, against an edge 1.75 times the table's: many small hands, so over a season
 // the host's play shows through the luck (at 2% every two minutes a do-nothing host survived 42%, a sensible one 50%).
 const PACE = 1, BET = .01, EDGE = 1.75, MOOD_PER_HAND = PACE / 2;
+const DECAY = .08; // mood lost a minute: at .12 boredom was 83 of 99 needs a season and most clicks were drinks
 const UP = .2, DOWN = .25, LOW = .35, COUNTER_EDGE = -.05; // up or down this share of the bankroll; asks for a marker below LOW of it
 // (at 1% bets almost nobody ran out, so markers never came up); a counter's edge at blackjack
 export const STYLES = {
@@ -112,7 +113,7 @@ export function hostTick() {
     const v = g.vip;
     if (g.state === 'LEAVING') { v.need = null; continue; }
     g.tilt = Math.max(0, g.tilt - STYLES[v.style].calm * .4);
-    g.happiness = clamp(g.happiness - .12, 0, 100);
+    g.happiness = clamp(g.happiness - DECAY, 0, 100);
     const up = g.cash - v.bank - v.credit, down = -up;
     if (v.need && GameState.tick >= v.need.until) expire(g);
     if (v.need) continue;
