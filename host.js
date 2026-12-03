@@ -16,7 +16,8 @@ const VIP_SPRITES = ['whale', 'mogul', 'crooner', 'starlet', 'tycoon', 'showgirl
 // A hand a minute at 1% of the bankroll, against an edge 1.75 times the table's: many small hands, so over a season
 // the host's play shows through the luck (at 2% every two minutes a do-nothing host survived 42%, a sensible one 50%).
 const PACE = 1, BET = .01, EDGE = 1.75, MOOD_PER_HAND = PACE / 2;
-const UP = .2, DOWN = .25, COUNTER_EDGE = -.05; // up or down this share of the bankroll; a counter's edge at blackjack
+const UP = .2, DOWN = .25, LOW = .35, COUNTER_EDGE = -.05; // up or down this share of the bankroll; asks for a marker below LOW of it
+// (at 1% bets almost nobody ran out, so markers never came up); a counter's edge at blackjack
 export const STYLES = {
   steady: { name: 'Steady', blurb: 'Plays a level game and stays while the evening is good.', calm: 1.5 },
   chaser: { name: 'Chaser', blurb: 'Bets up after a loss. Big swings both ways.', calm: .6 },
@@ -115,9 +116,9 @@ export function hostTick() {
     const up = g.cash - v.bank - v.credit, down = -up;
     if (v.need && GameState.tick >= v.need.until) expire(g);
     if (v.need) continue;
-    if (g.cash < v.base * 2 && v.hands > 3) setNeed(g, 'broke', 25);
-    else if (up >= v.bank * UP) setNeed(g, 'up', 30);
-    else if (down >= v.bank * DOWN && (v.style === 'hothead' || g.tilt > 45)) setNeed(g, 'tilt', 25);
+    if (g.cash < (v.bank + v.credit) * LOW && v.hands > 3) setNeed(g, 'broke', 25);
+    else if (up >= v.bank * UP + (v.upMark ?? 0)) { v.upMark = up; setNeed(g, 'up', 30); } // once answered, it takes another swing
+    else if (down >= v.bank * DOWN + (v.downMark ?? 0) && (v.style === 'hothead' || g.tilt > 45)) { v.downMark = down; setNeed(g, 'tilt', 25); }
     else if (g.happiness < 34) setNeed(g, 'bored', 40);
   }
 }
@@ -125,14 +126,14 @@ export function hostTick() {
 const NEEDS = {
   up: 'Up big and thinking of cashing out',
   tilt: 'Down big and getting angry',
-  broke: 'Out of chips',
+  broke: 'Running low and asking for a marker',
   bored: 'Bored and looking at the door',
 };
 function setNeed(g, kind, minutes) {
   const st = (GameState.season.stats ||= { theo: 0, needs: {}, why: {} });
   st.needs[kind] = (st.needs[kind] || 0) + 1;
   g.vip.need = { kind, text: NEEDS[kind], until: GameState.tick + minutes, from: GameState.tick };
-  g.say(kind === 'up' ? 'Cashing in?' : kind === 'tilt' ? 'This table is rigged' : kind === 'broke' ? 'Out of chips' : 'Getting late...', kind === 'up' ? 'good' : 'bad', 3);
+  g.say(kind === 'up' ? 'Cashing in?' : kind === 'tilt' ? 'This table is rigged' : kind === 'broke' ? 'Running low' : 'Getting late...', kind === 'up' ? 'good' : 'bad', 3);
 }
 
 // Nobody stepped in: the moment plays out.
@@ -158,7 +159,7 @@ export function blocked(g, move) {
   if (!v || g.dead || g.state === 'LEAVING') return 'They are on their way out';
   if (moveCost(g, move) > budgetLeft()) return 'Over tonight\'s comp budget';
   if (move === 'credit' && v.credit >= v.bank) return 'Already at their credit line';
-  if (move === 'credit' && g.cash > v.base * 6) return 'They still have chips';
+  if (move === 'credit' && g.cash > (v.bank + v.credit) * .5) return 'They still have chips';
   if (move === 'rebate' && (v.rebate || g.cash >= v.bank + v.credit)) return v.rebate ? 'Already offered' : 'Only for a player who is down';
   if (move === 'raise' && v.limit >= 2) return 'At the top limit';
   if (move === 'lower' && v.limit <= .25) return 'At the lowest limit';
@@ -188,6 +189,7 @@ export function act(g, move) {
     g.say(`Marker for ${fmtMoney(line)}`, 'good', 2.6);
   } else if (move === 'rebate') {
     v.rebate = true; v.returns = true;
+    g.stay += 90; // a loser who is promised a share back keeps playing
     g.happiness = clamp(g.happiness + 15 * charm, 0, 100);
     g.tilt = Math.max(0, g.tilt - 40);
     if (need === 'tilt' || need === 'bored') v.need = null;

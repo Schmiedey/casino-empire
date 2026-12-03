@@ -23,7 +23,7 @@ export const BOSS_ARCHETYPES = [
   { id: 'madam', name: 'Madame Ruby', role: 'Floor Matron', blurb: 'Velvet blazer, satin lapels, Jackie O pillbox hat with brooch, pearl choker.' },
   { id: 'dice_roller', name: 'Hot Hands Johnny', role: 'Craps Legend', blurb: 'Rolled-up dice bowling shirt, lucky green dice pouch on belt, trilby hat.' },
   { id: 'bouncer', name: 'Big Bruno', role: 'The Enforcer', blurb: 'Broad-shouldered double-breasted suit, flat-top haircut, dark shades.' },
-  { id: 'waitress', name: 'Stardust Sherry', role: 'Sands Waitress', blurb: 'Sands cocktail bustier, pillbox fascinator, round brass cocktail tray.' },
+  { id: 'waitress', name: 'Stardust Sherry', role: 'Starlite Waitress', blurb: 'Starlite cocktail bustier, pillbox fascinator, round brass cocktail tray.' },
   { id: 'mob_boss', name: 'Don Salvatore', role: 'The Syndicate Kingpin', blurb: 'Pinstripe double-breasted suit, red rose boutonniere, white silk tie, dark fedora, cigar.' },
   { id: 'jazz_sax', name: 'Cool Cat Dizzy', role: 'Vegas Jazz Legend', blurb: 'Maroon velvet blazer, black turtleneck, tilted beret, dark sunglasses, brass saxophone.' },
   { id: 'duster_cowboy', name: 'High Plains Drifter', role: 'Frontier Gambler', blurb: 'Full-length leather duster coat, 10-gallon Stetson, red bandana, cowboy boots.' },

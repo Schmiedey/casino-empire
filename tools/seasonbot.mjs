@@ -14,7 +14,7 @@ function tick() {
 }
 
 // A sensible host: show out the card counters by their tell, keep winners and the bored at the table with a
-// meal or a drink, calm losers with a rebate (dinner once the rebate is spent), lend to the broke if they are in a
+// meal or a drink, calm losers with dinner (a rebate once the comp budget is spent), lend to the broke if they are in a
 // good mood, and raise the limit for steady players when the bankroll can take a bad night. It no longer lowers
 // limits before a payment: over 48 seeds that cost more seasons than it saved.
 import { nextPayment } from '../season.js';
@@ -26,7 +26,7 @@ function hostPolicy() {
     const v = g.vip, need = v.need?.kind, spread = v.hands >= 8 ? v.hi / v.lo : 1, down = (v.bank + v.credit - g.cash) / v.bank;
     if (v.known || spread >= 8) { actx(g, 'door'); continue; }
     if (need === 'up') actx(g, budgetLeft() > 9000 ? 'suite' : 'dinner') && actx(g, 'drink');
-    else if (need === 'tilt') actx(g, 'rebate') && actx(g, 'dinner') && actx(g, 'drink'); // a rebate first: it costs nothing unless they lose
+    else if (need === 'tilt') (actx(g, 'dinner') && actx(g, 'rebate')) && actx(g, 'drink'); // a rebate once the comp budget is spent: it is paid at the door
     else if (need === 'broke' && g.happiness >= 40 && v.style !== 'hothead' && !tight) actx(g, 'credit');
     else if (need === 'bored') actx(g, 'drink');
     else if (!tight && v.style === 'steady' && v.limit === 1 && v.hands > 10 && g.happiness > 55 && G.cash > 60000) actx(g, 'raise');

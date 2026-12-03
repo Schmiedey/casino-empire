@@ -10,7 +10,7 @@ import { spawnVip, hostTick, collectMarkers, vipsHere } from './host.js';
 
 export const seasonHooks = { morning: null, notify: () => {} }; // set by seasonui.js
 export const NIGHTS = 10, OPEN = 19 * 60, CLOSE = 3 * 60;
-const PAYMENTS = { 4: 65000, 7: 150000, 10: 270000 }; // the season bot survives 42 seasons in 48 hosting, 13 doing nothing
+const PAYMENTS = { 4: 72000, 7: 165000, 10: 300000 }; // the season bot survives 43 seasons in 48 hosting, 6 doing nothing
 const BEST = 'casino-empire-season';
 
 export const CARDS = {
@@ -52,7 +52,7 @@ export function startSeason() {
   for (const [role, n] of [['dealer', 4], ['janitor', 2], ['guard', 1]]) for (let i = 0; i < n; i++) hire(role);
   Object.assign(g, { cash: 30000, reputation: 3, timeOfDay: OPEN - 30 });
   g.season = { night: 1, phase: 'day', picks: [], offer: null, adjust: {}, over: null, score: 0, whaleNext: false, reports: [],
-    host: { budget: 6000, spent: 0, log: [], markers: [], regulars: [] }, plan: [] };
+    host: { budget: 3000, spent: 0, log: [], markers: [], regulars: [] }, plan: [] };
 }
 
 // Once a game minute, from economy.tickEconomy.
@@ -105,7 +105,7 @@ function endNight() {
     while (s.offer.length < 3 && left.length) s.offer.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
   }
   s.phase = 'morning';
-  h.budget = Math.round((5000 + 1000 * s.night) * (has('host_budget') ? 1.5 : 1));
+  h.budget = Math.round((2500 + 500 * s.night) * (has('host_budget') ? 1.5 : 1)); // tight enough that drinks, dinners and rebates compete
   h.spent = 0;
   s.reports.push({ night: s.night, vipResult: report.vipResult, comps: report.comps, cash: Math.round(GameState.cash) });
   s.last = report;
