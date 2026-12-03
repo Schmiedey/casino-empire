@@ -18,12 +18,13 @@ function tick() {
 // good mood, and raise the limit for steady players when the bankroll can take a bad night. It no longer lowers
 // limits before a payment: over 48 seeds that cost more seasons than it saved.
 import { nextPayment } from '../season.js';
-const OFF = (process.env.OFF || '').split(','); // OFF=drink,raise switches moves off, to see what each is worth
+const env = globalThis.process?.env || {}; // empty in a browser (tools/seasonscreen.js)
+const OFF = (env.OFF || '').split(','); // OFF=drink,raise switches moves off, to see what each is worth
 const actx = (g, m) => OFF.includes(m) ? 'off' : act(g, m);
 // human: the same choices made by a distracted person. A need is seen 3 to LATE game minutes after it starts and
 // missed altogether MISS of the time (decided by a hash of the guest and the moment, so the game's dice are untouched),
 // and the unprompted moves (show-outs, limit raises) are only made when they look over the panel, every 15 minutes.
-const MISS = +(process.env.MISS ?? .3), LATE = +(process.env.LATE ?? 20);
+const MISS = +(env.MISS ?? .3), LATE = +(env.LATE ?? 20);
 const hash = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 2654435761) ^ Math.imul(b + 1, 40503); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 const sees = (g, n) => hash(g.id, n.from) >= MISS && G.tick - n.from >= 3 + Math.floor(hash(g.id + 7919, n.from) * (LATE - 2));
 function hostPolicy(human) {
@@ -50,14 +51,16 @@ function buildMorning() {
   for (let y = 13; y < 22; y++) for (let x = 1; x < 23; x++) if (checkPlacement(t, x, y, 0).valid && placeObject(t, x, y, 0)) { hire('dealer'); return; }
 }
 
-export function playSeason(mode = 'host') {
-  startSeason();
+// step and fresh let a page run the same bot with every screen system on (see "Season on screen" in CLAUDE.md):
+// it starts the season itself, as the title does, and passes a tick that runs the page's own simTick.
+export function playSeason(mode = 'host', step = tick, fresh = true) {
+  if (fresh) startSeason();
   const picks = [];
   for (let t = 0; t < 13 * 1440 && !G.season.over; t++) {
     const s = G.season;
-    if (s.phase === 'morning' && !s.over && process.env.BUILD) buildMorning();
+    if (s.phase === 'morning' && !s.over && env.BUILD) buildMorning();
     if (s.phase === 'morning' && !s.over) { const c = [...s.offer].sort((a, b) => LIKES.indexOf(a) - LIKES.indexOf(b))[0]; picks.push(c); pickCard(c); openNight(); }
-    tick();
+    step();
     if (mode !== 'idle') hostPolicy(mode === 'human');
   }
   const s = G.season, reports = s.reports;
