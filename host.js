@@ -3,15 +3,20 @@
 // at the tables, get unhappy ones home without a grudge, and spot the card counters. Every move but the door
 // costs money from a nightly comp budget. Pure simulation: the panel in hostui.js and the bot in
 // tools/seasonbot.mjs both call act().
-import { GameState, CATALOG, betOf, earn, fmtMoney } from './state.js';
+import { GameState, CATALOG, betOf, earn, fmtMoney, isGame, hasDealer } from './state.js';
 import { Guest } from './entities.js';
 import { nameOf } from './guests.js';
+import { closedNow } from './calls.js';
 
 export const hostHooks = { notify: () => {}, arrive: () => {} }; // set by the panel
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const VIP_SPRITES = ['whale', 'mogul', 'crooner', 'starlet', 'tycoon', 'showgirl', 'magician', 'elvis'];
 
+// A hand a minute at 1% of the bankroll, against an edge 1.75 times the table's: many small hands, so over a season
+// the host's play shows through the luck (at 2% every two minutes a do-nothing host survived 42%, a sensible one 50%).
+const PACE = 1, BET = .01, EDGE = 1.75, MOOD_PER_HAND = PACE / 2;
+const UP = .2, DOWN = .25, COUNTER_EDGE = -.05; // up or down this share of the bankroll; a counter's edge at blackjack
 export const STYLES = {
   steady: { name: 'Steady', blurb: 'Plays a level game and stays while the evening is good.', calm: 1.5 },
   chaser: { name: 'Chaser', blurb: 'Bets up after a loss. Big swings both ways.', calm: .6 },
@@ -39,16 +44,17 @@ export function spawnVip(spec) {
   Object.assign(g, {
     cash: bank, initialCash: bank, sprite: spec.sprite || VIP_SPRITES[Math.floor(Math.random() * VIP_SPRITES.length)],
     happiness: 62 + (spec.regular ? 10 : 0), tilt: 0, stay: Math.round(rand(170, 260)), riskTolerance: .9, persona: null,
-    counter: spec.style === 'counter', vipPace: 2, thirst: 10, bladder: 10,
+    counter: spec.style === 'counter', vipPace: PACE, thirst: 10, bladder: 10,
   });
   const taken = new Set([...vipsHere().map(x => x.vip.name), ...GameState.season.host.log.map(r => r.name)]);
   let name = spec.name || nameOf(g);
   for (let k = 1; taken.has(name) && k < 20; k++) name = nameOf({ id: g.id + k * 7919 }); // no two Sal Kowalskis in one night
   g.vip = {
     name, style: spec.style, bank, credit: 0, owed: 0, comps: 0, rebate: false, returns: !!spec.regular,
-    base: Math.round(bank * .02 / 50) * 50 * (has('high_limits') ? 1.2 : 1), lo: Infinity, hi: 0, hands: 0, theo: 0,
+    base: Math.round(bank * BET / 50) * 50 * (has('high_limits') ? 1.2 : 1), lo: Infinity, hi: 0, hands: 0, theo: 0,
     need: null, since: GameState.tick, known: spec.style === 'counter' && has('eye_sky'), regular: !!spec.regular, limit: 1,
   };
+  g.seatMe = exclude => seatVip(g, exclude);
   g.nextBet = obj => vipBet(g, obj);
   g.vipEdge = obj => edgeFor(g, obj);
   g.vipRound = (won, bet, obj) => vipRound(g, won, bet, obj);
@@ -58,6 +64,23 @@ export function spawnVip(spec) {
   return g;
 }
 
+// Every table full: the pit asks an ordinary player at the nearest one the high roller would play to move along.
+// Without this more than half of them never got a hand on the starter floor and walked the room until they left.
+function seatVip(g, exclude) {
+  const tables = GameState.objects.filter(o => isGame(o) && o !== exclude && betOf(o) >= 100 && betOf(o) <= g.cash
+    && (!g.counter || o.type === 'blackjack_table') && (!CATALOG[o.type].requiresDealer || hasDealer(o)) && !closedNow(o));
+  tables.sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y));
+  for (const o of tables) {
+    const out = o.users.find(u => !u.vip && u.state === 'GAMBLING' && u.intent === 'game');
+    if (!out) continue;
+    out.decide();
+    out.happiness = clamp(out.happiness - 4, 0, 100);
+    out.say('Moved for a high roller', 'neutral', 2.5);
+    if (g.goTo(o, 'game')) return true;
+  }
+  return false;
+}
+
 function vipBet(g, obj) {
   const v = g.vip, base = Math.max(betOf(obj), v.base * v.limit);
   let bet = base;
@@ -65,20 +88,20 @@ function vipBet(g, obj) {
   else if (v.style === 'chaser' && g.cash < v.bank + v.credit) bet = base * (1 + Math.min(2, (v.bank + v.credit - g.cash) / v.bank * 3));
   else bet = base * rand(.8, 1.25);
   bet = Math.max(betOf(obj), Math.round(bet / 50) * 50);
-  v.lo = Math.min(v.lo, bet); v.hi = Math.max(v.hi, bet);
+  v.lo = Math.min(v.lo, bet / v.limit); v.hi = Math.max(v.hi, bet / v.limit); // the tell is their own spread, not the host's limit changes
   return bet;
 }
 
 // High rollers press the side bets, so the house's edge on them is steeper than the table's posted one; a card
-// counter turns blackjack around. Steep enough that over a season skill shows through the luck.
-export const edgeFor = (g, obj) => g.counter && obj.type === 'blackjack_table' ? -.03 : (obj.houseEdge ?? CATALOG[obj.type].houseEdge) * 1.75;
+// counter turns blackjack around.
+export const edgeFor = (g, obj) => g.counter && obj.type === 'blackjack_table' ? COUNTER_EDGE : (obj.houseEdge ?? CATALOG[obj.type].houseEdge) * EDGE;
 
 function vipRound(g, won, bet, obj) {
   const v = g.vip;
   v.hands++;
   v.theo += bet * edgeFor(g, obj);
-  g.happiness = clamp(g.happiness + (won ? 2.4 : -2), 0, 100);
-  g.tilt = clamp(g.tilt + (won ? -6 : STYLES[v.style].calm < 1 ? 5 : 2.5), 0, 100);
+  g.happiness = clamp(g.happiness + (won ? 2.4 : -2) * MOOD_PER_HAND, 0, 100);
+  g.tilt = clamp(g.tilt + (won ? -6 : STYLES[v.style].calm < 1 ? 5 : 2.5) * MOOD_PER_HAND, 0, 100);
 }
 
 // ---- the night -----------------------------------------------------------------------------------------
@@ -93,8 +116,8 @@ export function hostTick() {
     if (v.need && GameState.tick >= v.need.until) expire(g);
     if (v.need) continue;
     if (g.cash < v.base * 2 && v.hands > 3) setNeed(g, 'broke', 25);
-    else if (up >= v.bank * .3) setNeed(g, 'up', 30);
-    else if (down >= v.bank * .4 && (v.style === 'hothead' || g.tilt > 45)) setNeed(g, 'tilt', 25);
+    else if (up >= v.bank * UP) setNeed(g, 'up', 30);
+    else if (down >= v.bank * DOWN && (v.style === 'hothead' || g.tilt > 45)) setNeed(g, 'tilt', 25);
     else if (g.happiness < 34) setNeed(g, 'bored', 40);
   }
 }

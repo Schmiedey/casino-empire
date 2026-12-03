@@ -6,7 +6,8 @@ import { GameState } from './state.js';
 import { gridToScreen, camera } from './iso.js';
 import { FIRST, LAST, PERSONAS } from './persona.js';
 
-const hash = (n, salt = 0) => { let h = (n * 2654435761 + salt * 40503) >>> 0; h ^= h >>> 13; return (h * 1274126177) >>> 0; };
+// Integer multiplies (Math.imul): plain * on 32-bit numbers loses the low bits, and nearly every guest was called Sal.
+const hash = (n, salt = 0) => { let h = (Math.imul(n, 2654435761) + Math.imul(salt, 40503)) >>> 0; h ^= h >>> 13; h = Math.imul(h, 1274126177) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
 const pick = (list, n, salt) => list[hash(n, salt) % list.length];
 
 export const nameOf = g => g.celeb?.name || g.regular?.name || `${pick(FIRST, g.id, 1)} ${pick(LAST, g.id, 2)}`; // cheaters too: a name must not give them away

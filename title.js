@@ -11,7 +11,7 @@ const $ = id => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
 let begin = () => {};
 let items = [], sel = 0, lit = false, over = false, panel = null;
-const pick = { slot: 1, diff: 'standard', armed: false };
+const pick = { slot: 1, diff: 'standard', armed: false, seasonArmed: false };
 
 const slots = () => slotSummaries().map((text, i) => ({ n: i + 1, text, saved: text !== 'Empty' }));
 // The casino Continue opens: the slot played last if it has a save, else the first that does.
@@ -96,7 +96,8 @@ const PANELS = {
       <p class="t-big">Ten nights to pay off the bank</p>
       <p class="t-copy">You open the Empire on borrowed money. Every night high rollers come to play, and the house only wins if they keep playing: comp them, lend to them, cool them down, and spot the card counters. The bank wants its money after nights 4, 7 and 10. Each morning, pick one card that changes the rules.</p>
       <p class="t-copy dim">About 25 minutes. The clock runs fast until somebody needs you.${best ? ` Your best: ${fmtMoney(best)}.` : ''}</p>
-      <button class="t-go" type="button" data-go="season">${going ? 'Carry on with your season' : 'Start a season'}</button>`;
+      <button class="t-go" type="button" data-go="season">${going ? 'Carry on with your season' : 'Start a season'}</button>
+      ${going ? `<button class="t-go t-quiet ${pick.seasonArmed ? 'warn' : ''}" type="button" data-go="season-new">${pick.seasonArmed ? 'Yes, give up this season' : 'Start a new season'}</button>` : ''}`;
   },
   settings() {
     const a = audioState();
@@ -125,6 +126,7 @@ function dailyRunning() {
 }
 
 function openPanel(id) {
+  if (id === 'season' && panel !== 'season') pick.seasonArmed = false;
   if (id === 'new' && panel !== 'new') { // start from the first empty slot, so nothing is replaced by accident
     const all = slots();
     Object.assign(pick, { slot: (all.find(s => !s.saved) || all.find(s => s.n === currentSlot()) || all[0]).n, armed: false });
@@ -154,6 +156,12 @@ function panelClick(e) {
     const s = slots().find(x => x.n === pick.slot);
     if (s.saved && !pick.armed) { pick.armed = true; sfx('click'); return openPanel('new'); } // replacing a casino takes a second click
     setSlot(pick.slot); clearSave(); setDifficulty(pick.diff);
+    return start(false);
+  }
+  if (t.dataset.go === 'season-new') { // giving up a season under way takes a second click
+    if (!pick.seasonArmed) { pick.seasonArmed = true; sfx('click'); return openPanel('season'); }
+    pick.seasonArmed = false;
+    setSlot('season', false); clearSave(); setDifficulty('standard'); startSeason();
     return start(false);
   }
   if (t.dataset.go === 'season') { // its own slot; an unfinished season carries on

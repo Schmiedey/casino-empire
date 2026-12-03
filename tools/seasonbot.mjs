@@ -14,21 +14,22 @@ function tick() {
 }
 
 // A sensible host: show out the card counters by their tell, keep winners and the bored at the table with a
-// meal or a drink, calm losers (a rebate only for a big loser), lend to the broke if they are in a good mood, raise
-// the limit for steady players when the bankroll can take a bad night, and lower everyone's before a payment
-// the bankroll cannot yet cover.
+// meal or a drink, calm losers with a rebate (dinner once the rebate is spent), lend to the broke if they are in a
+// good mood, and raise the limit for steady players when the bankroll can take a bad night. It no longer lowers
+// limits before a payment: over 48 seeds that cost more seasons than it saved.
 import { nextPayment } from '../season.js';
+const OFF = (process.env.OFF || '').split(','); // OFF=drink,raise switches moves off, to see what each is worth
+const actx = (g, m) => OFF.includes(m) ? 'off' : act(g, m);
 function hostPolicy() {
   const next = nextPayment(), tight = next && next.night === G.season.night && G.cash < next.amount * 1.5;
   for (const g of vipsHere()) {
     const v = g.vip, need = v.need?.kind, spread = v.hands >= 8 ? v.hi / v.lo : 1, down = (v.bank + v.credit - g.cash) / v.bank;
-    if (v.known || spread >= 8) { act(g, 'door'); continue; }
-    if (tight && v.limit > .5) act(g, 'lower');
-    if (need === 'up') act(g, budgetLeft() > 9000 ? 'suite' : 'dinner') && act(g, 'drink');
-    else if (need === 'tilt') (down > .6 ? act(g, 'rebate') : act(g, 'dinner')) && act(g, 'drink');
-    else if (need === 'broke' && g.happiness >= 40 && v.style !== 'hothead' && !tight) act(g, 'credit');
-    else if (need === 'bored') act(g, 'drink');
-    else if (!tight && v.style === 'steady' && v.limit === 1 && v.hands > 10 && g.happiness > 55 && G.cash > 60000) act(g, 'raise');
+    if (v.known || spread >= 8) { actx(g, 'door'); continue; }
+    if (need === 'up') actx(g, budgetLeft() > 9000 ? 'suite' : 'dinner') && actx(g, 'drink');
+    else if (need === 'tilt') actx(g, 'rebate') && actx(g, 'dinner') && actx(g, 'drink'); // a rebate first: it costs nothing unless they lose
+    else if (need === 'broke' && g.happiness >= 40 && v.style !== 'hothead' && !tight) actx(g, 'credit');
+    else if (need === 'bored') actx(g, 'drink');
+    else if (!tight && v.style === 'steady' && v.limit === 1 && v.hands > 10 && g.happiness > 55 && G.cash > 60000) actx(g, 'raise');
   }
 }
 // Both bots take cards in the same order of preference, so the only difference between them is the hosting.

@@ -176,7 +176,7 @@ export class Guest extends Mover {
   }
 
   chooseGame(exclude) {
-    const cands = GameState.objects.filter(o => isGame(o) && o !== exclude && betOf(o) <= this.cash && isOpen(o, this) && itemLikes(this, o) > 0);
+    const cands = GameState.objects.filter(o => isGame(o) && o !== exclude && betOf(o) <= this.cash && isOpen(o, this) && itemLikes(this, o) > 0 && !(this.vip && betOf(o) < 100)); // high rollers do not play the slots
     const weight = o => {
       const bet = betOf(o);
       let w = appealOf(o) / (1 + Math.hypot(o.x + o.w / 2 - this.x, o.y + o.h / 2 - this.y) / 10);
@@ -185,7 +185,7 @@ export class Guest extends Mover {
       if (this.whale && bet >= 100) w *= 3;
       w *= personaLikes(this, o) * roomAppeal(o, this) * itemLikes(this, o);
       if (this.leader && this.leader.target === o) w *= 5; // entourage sticks with the whale
-      if (this.vip) w *= bet < 100 ? .02 : this.counter && o.type === 'blackjack_table' ? 12 : 4; // host.js: high rollers want the tables
+      if (this.vip) w *= this.counter ? (o.type === 'blackjack_table' ? 12 : .1) : 4; // host.js: high rollers want the tables; counters want blackjack
       return w;
     };
     while (cands.length) {
@@ -195,7 +195,7 @@ export class Guest extends Mover {
       const [pick] = cands.splice(i, 1);
       if (this.goTo(pick, 'game')) return true;
     }
-    return false;
+    return !!this.seatMe?.(exclude); // host.js: the pit makes room for a high roller
   }
 
   // Winners stop at the cage on their way out; one attempt per visit.

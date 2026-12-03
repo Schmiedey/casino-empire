@@ -82,7 +82,7 @@ export function tickEconomy() {
     r.active = null;
   }
   s.stats.peak = Math.max(s.stats.peak || 0, s.guests.length);
-  checkGoals(hooks.notify, hooks.win);
+  if (!GameState.season) checkGoals(hooks.notify, hooks.win); // a season has its own goal: the bank
 }
 
 // Called once per in-game hour: pays upkeep and wages, closes the ledger hour.

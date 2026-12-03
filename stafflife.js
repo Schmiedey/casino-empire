@@ -5,7 +5,8 @@ import { GameState, earn } from './state.js';
 import { FIRST, LAST } from './persona.js';
 
 export const staffHooks = { on: false, fire: () => {} }; // set by main.js
-const hash = (n, salt) => { let h = (n * 2654435761 + salt * 40503) >>> 0; h ^= h >>> 13; return (h * 1274126177) >>> 0; };
+// Integer multiplies (Math.imul): plain * on 32-bit numbers loses the low bits, and nearly every guest was called Sal.
+const hash = (n, salt = 0) => { let h = (Math.imul(n, 2654435761) + Math.imul(salt, 40503)) >>> 0; h ^= h >>> 13; h = Math.imul(h, 1274126177) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
 const LEVEL_HOURS = [0, 8, 24, 48, 96]; // hours on the floor for levels 1 to 5
 export const TRAINING = { cost: 1000, hours: 10 };
 
