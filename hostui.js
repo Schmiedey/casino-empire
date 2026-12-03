@@ -14,7 +14,7 @@ const MOVE_LABEL = { drink: 'Drinks', dinner: 'Dinner', suite: 'Suite', credit: 
 const MOVE_TIP = {
   drink: 'A round on the house: a little happier, 20 more minutes', dinner: 'Dinner and a show: much happier, an hour more, settles a winner or a loser',
   suite: 'A suite for the night: they stay until closing and come back another night', credit: 'Lend them half their bankroll in chips; most pay it back',
-  rebate: 'Refund a tenth of what they lose when they leave: calms a loser and brings them back', raise: 'Double their bets: twice the action, twice the swing',
+  rebate: 'Refund a tenth of what they lose when they leave: free until then, calms a loser and brings them back', raise: 'Double their bets: twice the action, twice the swing',
   lower: 'Halve their bets: a safer night when the bank is due', door: 'Escort them out. Right for a card counter; an insult to anyone else',
 };
 

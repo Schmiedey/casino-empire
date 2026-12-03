@@ -87,7 +87,7 @@ export class Boss extends Mover {
     const g = GameState;
     let greeted = false;
     for (const guest of g.guests) {
-      if (guest.dead || guest.exiting) continue;
+      if (guest.dead || guest.exiting || guest.vip) continue; // a high roller's mood is the host's job (the panel)
       const d = Math.hypot(guest.x - this.x, guest.y - this.y);
       if (d < 3.4) {
         guest.happiness = Math.min(100, guest.happiness + 2.5);

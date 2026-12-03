@@ -14,6 +14,7 @@ export function helpHTML() {
     <h3>Season mode</h3>
     <ul><li>Ten nights on borrowed money with a floor already built. The bank collects after nights 4, 7 and 10; come up short and the season is over.</li>
     <li>High rollers arrive each night. Their panel shows what each one needs: comp them, lend a marker, change their limit or show a card counter the door.</li>
+    <li>A rule of thumb: a drink for the bored, a rebate for a loser (it costs nothing until they leave), dinner or a suite for a winner, a higher limit for a steady player. A card counter gives himself away by his bet spread.</li>
     <li>Each morning, pick one of three cards. It lasts the rest of the season.</li></ul>
     <h3>Controls</h3>
     <dl class="keys"><dt>WASD, arrows or drag</dt><dd>Move the camera</dd><dt>Scroll</dt><dd>Zoom</dd>
