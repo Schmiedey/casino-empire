@@ -17,7 +17,7 @@ const VIP_SPRITES = ['whale', 'mogul', 'crooner', 'starlet', 'tycoon', 'showgirl
 // the host's play shows through the luck (at 2% every two minutes a do-nothing host survived 42%, a sensible one 50%).
 const PACE = 1, BET = .01, EDGE = 1.75, MOOD_PER_HAND = PACE / 2;
 const DECAY = .08; // mood lost a minute: at .12 boredom was 83 of 99 needs a season and most clicks were drinks
-const UP = .2, DOWN = .25, LOW = .35, COUNTER_EDGE = -.05; // up or down this share of the bankroll; asks for a marker below LOW of it
+const UP = .2, DOWN = .2, TILTAT = 35, LOW = .35, COUNTER_EDGE = -.05; // up or down this share of the bankroll (a loser also needs to be a hothead or tilted past TILTAT); asks for a marker below LOW of it
 // (at 1% bets almost nobody ran out, so markers never came up); a counter's edge at blackjack
 export const STYLES = {
   steady: { name: 'Steady', blurb: 'Plays a level game and stays while the evening is good.', calm: 1.5 },
@@ -119,7 +119,7 @@ export function hostTick() {
     if (v.need) continue;
     if (g.cash < (v.bank + v.credit) * LOW && v.hands > 3) setNeed(g, 'broke', 25);
     else if (up >= v.bank * UP + (v.upMark ?? 0)) { v.upMark = up; setNeed(g, 'up', 30); } // once answered, it takes another swing
-    else if (down >= v.bank * DOWN + (v.downMark ?? 0) && (v.style === 'hothead' || g.tilt > 45)) { v.downMark = down; setNeed(g, 'tilt', 25); }
+    else if (down >= v.bank * DOWN + (v.downMark ?? 0) && (v.style === 'hothead' || g.tilt > TILTAT)) { v.downMark = down; setNeed(g, 'tilt', 25); }
     else if (g.happiness < 34) setNeed(g, 'bored', 40);
   }
 }
