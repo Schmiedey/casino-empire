@@ -112,6 +112,7 @@ export function renderVips() {
       need.querySelector('i').style.width = `${Math.max(0, (v.need.until - GameState.tick) / (v.need.until - v.need.from)) * 100}%`;
     }
     el.classList.toggle('needs', !!v.need);
+    if (v.need && el.dataset.asked !== String(v.need.from)) { el.dataset.asked = v.need.from; sfx('ask'); } // so a need is heard when the eye is on the floor
     const showMoves = !!v.need || open === g.id;
     el.querySelector('.vip-moves').classList.toggle('hidden', !showMoves);
     if (showMoves) for (const b of el.querySelectorAll('[data-move]')) {

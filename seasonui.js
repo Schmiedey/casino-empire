@@ -65,7 +65,7 @@ function showMorning(r) {
   if (!s.over && next) pay += `<p class="m-pay">Next: ${fmtMoney(next.amount)} after night ${next.night}. You have ${fmtMoney(GameState.cash)}.</p>`;
   const end = s.over ? `<h3>${s.over === 'won' ? 'You paid off the Empire' : 'The bank takes the keys'}</h3>
     <p>${s.over === 'won' ? `Ten nights, every payment made. Your casino is worth <b>${fmtMoney(s.score)}</b>.${r?.record ? ' A new best.' : bestSeason() ? ` Your best: ${fmtMoney(bestSeason())}.` : ''}` : 'The season is over.'}</p>
-    <div class="m-go"><button class="ink-btn" data-end="title">Back to the title</button>${s.over === 'won' ? '<button class="ghost-btn" data-end="keep">Keep playing</button>' : ''}</div>` : '';
+    <div class="m-go"><button class="ink-btn" data-end="title">Back to the title</button><button class="ghost-btn" data-end="copy">Copy result</button>${s.over === 'won' ? '<button class="ghost-btn" data-end="keep">Keep playing</button>' : ''}</div>` : '';
   const offer = !s.over && (s.offer || s.chosen) ? `<p class="m-label">Pick one for the rest of the season</p><div class="m-cards">${(s.offer || [s.chosen]).map(id => `<button type="button" class="m-card ${s.chosen === id ? 'on' : ''}" data-card="${id}"><b>${CARDS[id].name}</b><span>${CARDS[id].blurb}</span></button>`).join('')}</div>` : '';
   el.innerHTML = `<p class="m-kick">Morning after night ${r?.night ?? s.night}</p>
     <h2>House ${money(r?.vipResult || 0)} on the high rollers</h2>
@@ -88,5 +88,11 @@ function onClick(e) {
   }
   const end = e.target.closest('[data-end]')?.dataset.end;
   if (end === 'title') location.reload();
+  if (end === 'copy') {
+    const s = GameState.season, cards = s.picks.map(id => CARDS[id].name).join(', ') || 'none';
+    const text = `Casino Empire, Season: ${s.over === 'won' ? `paid off the bank in ten nights, casino worth ${fmtMoney(s.score)}` : `the bank took the keys after night ${s.night}`}\nCards: ${cards}\nhttps://schmiedey.github.io/casino-empire/`;
+    const b = e.target.closest('[data-end]');
+    navigator.clipboard?.writeText(text).then(() => { b.textContent = 'Copied'; }, () => { b.textContent = 'Could not copy'; });
+  }
   if (end === 'keep') { el.classList.add('hidden'); document.body.classList.remove('season'); GameState.tickSpeed = 1; }
 }
