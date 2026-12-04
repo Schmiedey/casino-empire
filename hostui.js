@@ -50,7 +50,7 @@ function makeCard(g) {
   el.className = 'vip'; el.dataset.id = g.id;
   el.innerHTML = `<div class="vip-top"><button type="button" class="vip-name" title="Show me">${g.vip.name}</button><span class="vip-style"></span></div>
     <div class="vip-row"><span class="vip-res"></span><span class="vip-bets dim"></span></div>
-    <div class="vip-mood"><i></i></div><div class="vip-need hidden"><span></span><em><i></i></em></div>
+    <div class="vip-mood" title="Mood: below a third they get bored and look for the door"><i></i></div><div class="vip-need hidden"><span></span><em><i></i></em></div>
     <div class="vip-moves hidden">${Object.keys(MOVE_LABEL).map(m => `<button type="button" data-move="${m}" title="${MOVE_TIP[m]}">${MOVE_LABEL[m]}<small></small></button>`).join('')}</div>`;
   return el;
 }
@@ -60,7 +60,7 @@ export function renderVips() {
   const list = $('vips-list'), s = GameState.season;
   if (!list || !s) return;
   const h = s.host;
-  $('vips-budget').textContent = `Comps ${short(budgetLeft())} of ${short(h.budget)}`;
+  $('vips-budget').textContent = `Comps left ${short(budgetLeft())} of ${short(h.budget)}`;
   const here = vipsHere().filter(g => g.state !== 'LEAVING');
   for (const [id, el] of cards) if (!here.some(g => g.id === id)) { el.remove(); cards.delete(id); }
   here.sort((a, b) => (b.vip.need ? 1 : 0) - (a.vip.need ? 1 : 0) || a.id - b.id);
