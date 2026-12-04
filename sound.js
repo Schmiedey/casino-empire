@@ -2,7 +2,7 @@
 let ac = null, master, sfxBus, musicBus, ambBus, verb, ambGain;
 let soundOn = true, musicOn = true, sfxVol = 1, musicVol = 1; // the switches mute; the volumes are 0 to 1
 const last = {};
-const GAP = { hover: 30, chip: 90, slot: 140, win: 160, click: 40, glass: 200, cash: 200, jackpot: 600, vip: 600 };
+const GAP = { hover: 30, chip: 90, slot: 140, win: 160, click: 40, glass: 200, cash: 200, jackpot: 600, vip: 600, ask: 1500 };
 
 try {
   const saved = JSON.parse(localStorage.getItem('casino-empire-audio') || '{}');
@@ -109,6 +109,7 @@ const SFX = {
   pop(t) { burst(t, 0.35, 0.22, 380, 0.7); burst(t + 0.05, 0.6, 0.06, 5200, 1); },
   siren(t) { for (let i = 0; i < 4; i++) tone(700, t + i * 0.5, 0.48, 0.06, 'sawtooth', sfxBus, 1050); },
   card(t) { burst(t, 0.05, 0.18, 3200, 1.5); },
+  ask(t) { bell(1319, t, 0.05, 0.45); bell(1760, t + 0.09, 0.04, 0.55); }, // a desk bell: a high roller needs the host
   hover(t) { burst(t, 0.025, 0.06, 4600, 3); }, // a menu line lighting up on the title screen
   neon(t) { // the sign striking: two false starts, then the hum settles and a bell rings out
     [[0, 0.06], [0.1, 0.05], [0.24, 0.1], [0.42, 0.16]].forEach(([d, len]) => { tone(120, t + d, len, 0.05, 'sawtooth'); burst(t + d, len, 0.05, 6200, 2); });
