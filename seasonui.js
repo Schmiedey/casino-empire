@@ -24,7 +24,8 @@ export function initSeasonUI(toast) {
     $('left-col').prepend(p);
   }
   initHostUI();
-  seasonHooks.morning = report => { sfx(report.short ? 'error' : 'cash'); showMorning(report); };
+  // after the rest of the closing tick, so the hour's upkeep and wages are already out of the bankroll it quotes
+  seasonHooks.morning = report => { sfx(report.short ? 'error' : 'cash'); setTimeout(() => showMorning(report), 0); };
   if (s.phase === 'morning') showMorning(s.last);
   renderSeason();
 }
