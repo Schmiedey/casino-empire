@@ -15,6 +15,9 @@ body.season #left-col { width: 292px; }
   padding: 10px; border-radius: var(--r); background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--line); box-shadow: var(--lift); }
 .vips-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 8px; font-size: 12px; color: var(--fg-dim); }
 .vips-head b { font: 600 14px var(--display); color: var(--fg); }
+.vips-tip { margin: 0 0 8px; padding: 10px 11px; border-radius: 11px; border: 1px solid rgba(242, 184, 75, .55); background: rgba(242, 184, 75, .1); }
+.vips-tip p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; color: var(--fg); }
+.vips-tip .ink-btn { width: 100%; padding: 6px 10px; font-size: 13px; }
 #vips-empty { margin: 4px 2px; font-size: 12.5px; }
 #vips .dim, #morning .dim { color: var(--fg-dim); }
 .vip { margin-bottom: 7px; padding: 8px 10px 9px; border-radius: 11px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); cursor: pointer; }

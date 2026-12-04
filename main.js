@@ -39,6 +39,7 @@ import { trophyHooks } from './trophies.js';
 import { dailyHooks } from './daily.js';
 import { chatterTick, renderChatter, initChatter } from './chatter.js';
 import { initSeasonUI, renderSeason, seasonPace, seasonUI } from './seasonui.js';
+import { tipOpen } from './hostui.js';
 import { OPEN as OPEN_HOUR } from './season.js';
 
 const canvas = document.getElementById('game');
@@ -90,7 +91,7 @@ function undo() {
 // Skipping the quiet hours (the skip button, or 4): the simulation runs flat out, 24 game minutes a frame,
 // moving people in the same small steps as a normal tick, until noon, a card, a pause or bankruptcy stops it.
 let skipping = false, skipTarget = null, lastPace = null; // skipTarget: a minute of the day to run to (Season mode's days)
-const busy = () => GameState.bankrupt || cardOpen() || blackjackOpen() || minigameOpen();
+const busy = () => GameState.bankrupt || cardOpen() || blackjackOpen() || minigameOpen() || tipOpen();
 seasonUI.skipTo = m => { skipping = true; skipTarget = m; GameState.tickSpeed = 4; };
 function skipQuiet() {
   if (skipping) { skipping = false; GameState.tickSpeed = 1; return syncUI(); } // a second press stops it

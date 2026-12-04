@@ -18,6 +18,34 @@ const MOVE_TIP = {
   lower: 'Halve their bets: a safer night when the bank is due', door: 'Escort them out. Right for a card counter; an insult to anyone else',
 };
 
+// First-time tips: the first time each kind of moment comes up (in this browser), a short note says what it means
+// and what usually works, and the clock waits until it is dismissed. main.js counts an open tip as busy.
+const TIPS = {
+  arrive: 'A high roller just walked in. The card shows what the house is up or down on them, their bets and, in the bar, their mood. When they need you the card lights up with a clock: answer before it runs out.',
+  bored: 'Bored players head for the door. Drinks keep them at the table a while; dinner costs more and lasts longer.',
+  up: 'Up big, they may cash out and walk with your money. Dinner or a suite keeps them playing, and the house edge brings it back.',
+  tilt: 'Losing and angry, they may storm out and cost you stars. A rebate costs nothing until they leave; dinner calms them too.',
+  spread: 'Watch the bets on this card: small, small, then five times as much. That jump is how a card counter plays, and at blackjack a counter beats the house. Show them out; anyone else would take it as an insult.',
+  broke: 'Out of chips. A marker lends them half their bankroll so they keep playing; most pay it back, a happy player more often.',
+};
+const TIP_KEY = 'casino-empire-season-tips';
+let tip = null, tipSpeed = 1, seen = null;
+const seenTips = () => (seen ||= (() => { try { return JSON.parse(localStorage.getItem(TIP_KEY)) || []; } catch { return []; } })());
+export const tipOpen = () => !!tip;
+function showTip(kind) {
+  if (tip || !TIPS[kind] || seenTips().includes(kind)) return;
+  tip = kind; tipSpeed = GameState.tickSpeed || 1; GameState.tickSpeed = 0;
+  const el = $('vips-tip');
+  el.querySelector('p').textContent = TIPS[kind];
+  el.classList.remove('hidden');
+}
+function closeTip() {
+  seen = [...seenTips(), tip];
+  try { localStorage.setItem(TIP_KEY, JSON.stringify(seen)); } catch { /* ignore */ }
+  tip = null; $('vips-tip').classList.add('hidden');
+  GameState.tickSpeed = tipSpeed;
+}
+
 export function initHostUI() {
   let el = $('vips');
   if (!el) {
@@ -25,12 +53,13 @@ export function initHostUI() {
     $('left-col').append(el);
     el.addEventListener('click', onClick);
   }
-  el.innerHTML = '<div class="vips-head"><b>High rollers</b><span id="vips-budget"></span></div><div id="vips-list"></div><p id="vips-empty" class="dim">Nobody big on the floor yet.</p>';
+  el.innerHTML = '<div class="vips-head"><b>High rollers</b><span id="vips-budget"></span></div><div id="vips-tip" class="vips-tip hidden" role="note"><p></p><button type="button" class="ink-btn" data-tip>Got it</button></div><div id="vips-list"></div><p id="vips-empty" class="dim">Nobody big on the floor yet.</p>';
   cards.clear();
   hostHooks.arrive = g => { sfx('vip'); hostHooks.notify(`${g.vip.name} just walked in with ${fmtMoney(g.vip.bank)} to play.`, 'goal'); };
 }
 
 function onClick(e) {
+  if (e.target.closest('[data-tip]')) { closeTip(); return renderVips(); }
   const card = e.target.closest('.vip'), g = card && vipsHere().find(x => x.id === Number(card.dataset.id));
   if (!g) return;
   const b = e.target.closest('[data-move]');
@@ -92,6 +121,8 @@ export function renderVips() {
     }
   }
   $('vips-empty').classList.toggle('hidden', here.length > 0);
+  const spread = here.some(g => !g.vip.known && g.vip.hands >= 6 && g.vip.hi >= g.vip.lo * 5); // only a counter's bets jump that far (a chaser's reach about 3.75x)
+  if (here.length && !s.over) showTip(here.find(g => g.vip.need)?.vip.need.kind || (spread ? 'spread' : 'arrive'));
 }
 
 // For the pace: someone needs the host, or has just arrived.
